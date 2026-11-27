@@ -658,7 +658,7 @@ document.addEventListener('click', (e) => {
     case 'breset': modal('Restaurar faixas?', '<p>Volta para: vermelho 0%, amarelo 70%, verde-claro 90%, verde 100%.</p>', [['Cancelar', 'o', null], ['Restaurar', '', () => { S.bands = defaultBands(); save(); render(); }]]); break;
     case 'preset': S.palette = { ...PRESETS[+v][1] }; save(); render(); break;
     case 'bkout': { const t = today(); shareOrDownload(new Blob([backupText()], { type: 'application/json' }), `backup-minhas-metas-${t.y}-${pad2(t.m)}-${pad2(t.d)}.json`); break; }
-    case 'bkcopy': navigator.clipboard?.writeText(backupText()).then(() => toast('Backup copiado. Cole no app Android em Cores > Importar.'), () => toast('Não foi possível copiar')); break;
+    case 'bkcopy': navigator.clipboard?.writeText(backupText()).then(() => toast('Backup copiado. Cole no app Android em Config > Importar.'), () => toast('Não foi possível copiar')); break;
     case 'bkin': backupDialog(); break;
   }
 });
