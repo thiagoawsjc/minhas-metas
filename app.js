@@ -90,7 +90,7 @@ const newId = () => 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1
 let S; // estado
 function freshState() {
   return { version: 1, indicators: [{ id: newId(), name: 'Vendas (R$)', type: 'MOEDA' }, { id: newId() + 'b', name: 'Quantidade de vendas', type: 'NUMERO' }],
-    months: {}, bands: defaultBands(), palette: { ...PRESETS[0][1] }, sortMode: 'CADASTRO', historyOrder: 0, defaultDaysBefore: 3, fontScale: 1, icons: {} };
+    months: {}, bands: defaultBands(), palette: { ...PRESETS[0][1] }, sortMode: 'CADASTRO', historyOrder: 0, defaultDaysBefore: 3, fontScale: 1, icons: {}, companyName: '', companyLogo: null, collapsed: [] };
 }
 function normalize(o) {
   const s = freshState();
@@ -107,6 +107,9 @@ function normalize(o) {
   s.historyOrder = o.historyOrder ?? 0;
   s.defaultDaysBefore = o.defaultDaysBefore ?? 3;
   s.fontScale = o.fontScale ?? 1;
+  s.collapsed = Array.isArray(o.collapsed) ? o.collapsed : [];
+  s.companyName = o.companyName || '';
+  s.companyLogo = o.companyLogo || null;
   s.icons = { ...(o.icons || {}) }; // id -> base64 (sem prefixo data:)
   return s;
 }
@@ -130,7 +133,7 @@ const hasAnyData = (m) => Object.values(m.goals).some((v) => v !== 0) || Object.
 let ym = nowYm();
 let tab = 0;
 let showAllDays = false;
-const TABS = [['▦', 'Painel'], ['✎', 'Lançar'], ['◎', 'Metas'], ['☰', 'Histórico'], ['●', 'Cores']];
+const TABS = [['▦', 'Painel'], ['✎', 'Lançar'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config']];
 const result = (ind, m, mym = ym) => Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today());
 const bandColor = (pct) => toCss(Calc.bandFor(pct, S.bands)?.color ?? S.palette.primary);
 const iconSrc = (id) => S.icons[id] ? (S.icons[id].startsWith('data:') ? S.icons[id] : 'data:image/png;base64,' + S.icons[id]) : null;
@@ -167,15 +170,38 @@ function applyTheme() {
 function render() {
   applyTheme();
   const isNow = ymCmp(ym, nowYm()) === 0;
-  $('#hdr').innerHTML = `<div class="toprow"><span class="t">Minhas Metas · ${TABS[tab][1]}</span><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button></div>` +
+  const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:calc(30px*min(var(--fs),1.4));max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">` : '';
+  const title = S.companyName.trim() || 'Minhas Metas';
+  $('#hdr').innerHTML = `<div class="toprow">${logo}<span class="t" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${S.companyName.trim() ? 'font-weight:700' : ''}">${esc(title)} · ${TABS[tab][1]}</span><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button></div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = TABS.map(([i, l], k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${i}</span>${l}</button>`).join('');
   const c = $('#content');
   c.innerHTML = [painel, lancar, metas, historico, cores][tab]();
+  setupCollapse(c);
   afterRender[tab]?.();
 }
 const afterRender = {};
+
+// Recolher / expandir cada quadro
+function cardKey(card) { const f = card.firstElementChild; const t = f && (f.matches('h3,.n,.b') ? f : f.querySelector('h3,.n,.b')) || f; return tab + ':' + ((t?.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 40) + (tab === 1 ? '/' + ym.m : ''); }
+function setupCollapse(c) {
+  const cards = [...c.querySelectorAll(':scope > .card')];
+  if (cards.length > 1) {
+    const bar = document.createElement('div'); bar.className = 'collbar';
+    bar.innerHTML = '<button class="link" data-a="collall" data-v="1">Recolher tudo</button><button class="link" data-a="collall" data-v="0">Expandir tudo</button>';
+    c.prepend(bar);
+  }
+  for (const card of cards) {
+    const first = card.firstElementChild; if (!first || card.children.length < 2) continue;
+    const head = document.createElement('div'); head.className = 'chead';
+    card.insertBefore(head, first); head.appendChild(first);
+    const k = cardKey(card); card.dataset.key = k;
+    const btn = document.createElement('button'); btn.className = 'chev'; btn.dataset.a = 'collapse'; btn.setAttribute('aria-label', 'Recolher ou expandir');
+    head.appendChild(btn);
+    card.classList.toggle('collapsed', S.collapsed.includes(k));
+  }
+}
 
 // ======================================================= PAINEL
 function stepper(m) {
@@ -351,6 +377,21 @@ function pickIcon(id) {
   });
 }
 
+function pickLogo() {
+  pickFile('image/*', async (file) => {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = url; });
+      const f = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * f)); cv.height = Math.max(1, Math.round(img.naturalHeight * f));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      S.companyLogo = cv.toDataURL('image/png').split(',')[1];
+      save(); render(); toast('Logo atualizado');
+    } catch (e) { toast('Não foi possível usar essa imagem'); }
+  });
+}
+
 // ======================================================= EXCEL
 const typeNames = { MOEDA: 'Valor (R$)', NUMERO: 'Quantidade', PERCENTUAL: 'Percentual (%)' };
 function parseType(s) {
@@ -468,7 +509,12 @@ function dayHistory(k) {
 // ======================================================= CORES
 function cores() {
   const p = S.palette;
-  let h = '<div class="card"><h3>Cores do % da meta</h3><p class="sub">Cada faixa vale a partir do % indicado até a próxima faixa. Toque na bolinha para trocar a cor.</p><div id="bands">';
+  let h = `<div class="card"><h3>Empresa</h3><p class="sub">O logo e o nome aparecem no topo do app.</p><div class="row" style="gap:12px;margin-top:8px">` +
+    (S.companyLogo ? `<img data-a="logo" src="data:image/png;base64,${S.companyLogo}" alt="Logo" style="height:64px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line);cursor:pointer">`
+      : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
+    `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
+    <label class="f">Nome da empresa</label><input class="txt" id="compname" value="${esc(S.companyName)}" placeholder="Ex.: Minha Empresa Ltda"></div>`;
+  h += '<div class="card"><h3>Cores do % da meta</h3><p class="sub">Cada faixa vale a partir do % indicado até a próxima faixa. Toque na bolinha para trocar a cor.</p><div id="bands">';
   [...S.bands].sort((a, b) => a.min - b.min).forEach((b) => {
     const i = S.bands.indexOf(b);
     h += `<div class="band"><label class="swatch" style="background:${toCss(b.color)};position:relative;overflow:hidden"><input type="color" data-band-color="${i}" value="${toCss(b.color).toLowerCase()}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;border:0"></label>
@@ -485,7 +531,7 @@ function cores() {
   h += `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><span class="val" style="font-size:1.4em;min-width:80px">${Math.round(S.fontScale * 100)}%</span><button class="btn o" data-a="font" data-v="1">A+</button><button class="btn g" data-a="font" data-v="0">Normal</button></div></div>`;
   h += `<div class="card"><h3>Backup dos dados</h3><p class="sub">Os dados ficam só neste aparelho. Exporte para guardar uma cópia ou passar para outro aparelho. O backup é o mesmo do app Android: dá para levar os dados de um para o outro.</p>
     <div class="btns"><button class="btn" data-a="bkout">Exportar</button><button class="btn o" data-a="bkcopy">Copiar texto</button><button class="btn o" data-a="bkin">Importar</button></div></div>`;
-  return h + '<div class="footer">Minhas Metas · versão web 1.2</div>';
+  return h + '<div class="footer">Minhas Metas · versão web 1.3</div>';
 }
 function paintPreview() {
   const el = $('#preview'); if (!el) return;
@@ -493,6 +539,8 @@ function paintPreview() {
 }
 afterRender[4] = () => {
   paintPreview();
+  const cn = $('#compname');
+  cn.addEventListener('input', () => { S.companyName = cn.value.trim(); save(); const t = $('#hdr .t'); if (t) t.textContent = (S.companyName || 'Minhas Metas') + ' · ' + TABS[tab][1]; });
   document.querySelectorAll('[data-band-min]').forEach((inp) => inp.addEventListener('input', () => { const v = parseNumber(inp.value); if (v == null) return; S.bands[+inp.dataset.bandMin].min = v; save(); paintPreview(); }));
   document.querySelectorAll('[data-band-color]').forEach((inp) => inp.addEventListener('input', () => {
     S.bands[+inp.dataset.bandColor].color = fromCss(inp.value); inp.parentElement.style.background = inp.value; save(); paintPreview();
@@ -555,6 +603,15 @@ document.addEventListener('click', (e) => {
   const setX = (x) => { const mm = m(); mm.daysBefore = Math.min(Math.max(x, 0), Math.max(0, mm.workDays.length - 1)); S.defaultDaysBefore = mm.daysBefore; save(); render(); };
   switch (a) {
     case 'tab': tab = +v; render(); $('#main').scrollTop = 0; break;
+    case 'collapse': {
+      const card = el.closest('.card'); const k = card.dataset.key; const on = !card.classList.contains('collapsed');
+      card.classList.toggle('collapsed', on); S.collapsed = S.collapsed.filter((x) => x !== k); if (on) S.collapsed.push(k); save(); break;
+    }
+    case 'collall': {
+      const on = v === '1';
+      document.querySelectorAll('#content .card[data-key]').forEach((card) => { card.classList.toggle('collapsed', on); const k = card.dataset.key; S.collapsed = S.collapsed.filter((x) => x !== k); if (on) S.collapsed.push(k); });
+      save(); break;
+    }
     case 'prev': ym = addMonths(ym, -1); render(); break;
     case 'next': ym = addMonths(ym, 1); render(); break;
     case 'now': ym = nowYm(); render(); break;
@@ -581,6 +638,8 @@ document.addEventListener('click', (e) => {
     case 'edit': indicatorDialog(S.indicators.find((x) => x.id === v)); break;
     case 'add': indicatorDialog(null); break;
     case 'icon': pickIcon(v); break;
+    case 'logo': pickLogo(); break;
+    case 'logorm': S.companyLogo = null; save(); render(); break;
     case 'del': {
       const ind = S.indicators.find((x) => x.id === v);
       modal(`Excluir "${ind.name}"?`, '<p>As metas e lançamentos deste indicador em todos os meses também serão apagados.</p>', [['Cancelar', 'o', null], ['Excluir', 'r', () => {

@@ -87,6 +87,14 @@ label.f{display:block;color:var(--text2);font-size:.85em;margin-top:8px}
 .opt{padding:10px 0;cursor:pointer;font-size:1.05em}
 .opt.sel{color:var(--primary);font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:20px;z-index:20;font-size:.9em;max-width:90%}
+.chead{display:flex;align-items:flex-start;gap:6px}
+.chead>:first-child{flex:1;min-width:0}
+.chev{background:none;border:0;color:var(--text2);font-size:1.1em;padding:0 2px 0 8px;cursor:pointer;line-height:1.4}
+.chev::before{content:"▾"}
+.card.collapsed .chev::before{content:"▸"}
+.card.collapsed>:not(.chead){display:none}
+.card.collapsed .chead>:first-child{margin-bottom:0}
+.collbar{display:flex;justify-content:flex-end;gap:4px;margin:-6px 0 4px}
 .footer{text-align:center;color:var(--text2);font-size:.73em;margin:8px 0 20px}
 </style>
 </head>
