@@ -1,6 +1,6 @@
 {
- "versionCode": 9,
- "versionName": "1.8",
+ "versionCode": 10,
+ "versionName": "1.9",
  "url": "https://thiagoawsjc.github.io/minhas-metas/android/MinhasMetas.apk",
- "notas": "Novidades: botão Sair no topo; aba Lançar venda; meta do mês dentro de cada indicador; quadro Importar/Exportar metas."
+ "notas": "Novidades: comissão por indicador (níveis de % da meta) e botão Compartilhar dashboard no Painel (retrato ou paisagem)."
 }
