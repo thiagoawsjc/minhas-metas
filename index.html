@@ -71,6 +71,9 @@ label.f{display:block;color:var(--text2);font-size:.85em;margin-top:8px}
 .day.today{border:2px solid var(--primary)}
 .muted{color:var(--text2)}
 .login #hdr,.login #nav{display:none}
+#upd{flex:none;background:#FFD54F;color:#1C1C1C;font-weight:700;text-align:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));cursor:pointer;font-size:calc(14px*var(--fs,1))}
+#upd[hidden]{display:none}
+#upd:not([hidden]) + #hdr{padding-top:12px}
 .loginbox{max-width:460px;margin:0 auto;padding-top:env(safe-area-inset-top)}
 .link{color:var(--primary);font-weight:700;cursor:pointer;background:none;border:0;font-size:.93em;padding:4px 8px}
 .link.r{color:#D32F2F}
@@ -101,6 +104,7 @@ label.f{display:block;color:var(--text2);font-size:.85em;margin-top:8px}
 </style>
 </head>
 <body>
+<div id="upd" hidden>⬇&nbsp; Nova versão disponível. Toque aqui para atualizar.</div>
 <header id="hdr"></header>
 <main id="main"><div class="wrap" id="content"></div></main>
 <nav id="nav"></nav>

@@ -885,6 +885,26 @@ document.addEventListener('visibilitychange', () => {
   else syncFromCloud();
 });
 
+// ======================================================= aviso de nova versão
+const APP_VERSION = '1.6';
+async function checkUpdate() {
+  try {
+    const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = await r.json();
+    $('#upd').hidden = !(v.web && v.web !== APP_VERSION);
+  } catch (e) {}
+}
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('#upd')) return;
+  $('#upd').textContent = 'Atualizando…';
+  try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (er) {}
+  try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch (er) {}
+  location.reload();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+checkUpdate();
+
 // ======================================================= início
 load();
 if (!Cloud.loggedIn() && !Cloud.get().offline) loginScreen();
