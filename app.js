@@ -120,6 +120,7 @@ function load() {
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { toast('Sem espaço para salvar. Remova algum ícone.'); }
+  if (Cloud.loggedIn()) { Cloud.set({ dirty: true }); clearTimeout(pushT); pushT = setTimeout(pushNow, 3000); }
 }
 function month(ym) {
   const k = ymKey(ym);
@@ -515,7 +516,7 @@ function dayHistory(k) {
 // ======================================================= CORES
 function cores() {
   const p = S.palette;
-  let h = `<div class="card"><h3>Empresa</h3><p class="sub">O logo e o nome aparecem no topo do app.</p><div class="row" style="gap:12px;margin-top:8px">` +
+  let h = contaCard() + `<div class="card"><h3>Empresa</h3><p class="sub">O logo e o nome aparecem no topo do app.</p><div class="row" style="gap:12px;margin-top:8px">` +
     (S.companyLogo ? `<img data-a="logo" src="data:image/png;base64,${S.companyLogo}" alt="Logo" style="height:64px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line);cursor:pointer">`
       : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
@@ -669,8 +670,224 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// ======================================================= conta e nuvem (Firebase via REST)
+const FB = { key: 'AIzaSyDj5YNx9Kyct-FzWYbz2zaex1OO-NhWhCM', project: 'minhas-metas-42eaa' };
+const CKEY = 'minhas-metas-conta';
+let pushT, syncStatus = '', onLogin = false;
+class CloudError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+const Cloud = {
+  get() { try { return JSON.parse(localStorage.getItem(CKEY)) || {}; } catch (e) { return {}; } },
+  set(p) { const c = { ...Cloud.get(), ...p }; localStorage.setItem(CKEY, JSON.stringify(c)); return c; },
+  clear() { localStorage.removeItem(CKEY); },
+  loggedIn() { const c = Cloud.get(); return !!(c.uid && c.refresh); },
+  async http(method, url, body, token, form) {
+    const h = {};
+    if (token) h.Authorization = 'Bearer ' + token;
+    if (body) h['Content-Type'] = 'application/json';
+    if (form) h['Content-Type'] = 'application/x-www-form-urlencoded';
+    let r;
+    try { r = await fetch(url, { method, headers: h, body: body ? JSON.stringify(body) : form }); }
+    catch (e) { throw new CloudError('NETWORK', 'Sem conexão com a internet'); }
+    const t = await r.text();
+    const j = t ? JSON.parse(t) : {};
+    if (!r.ok) {
+      const msg = j.error?.message || ('HTTP ' + r.status);
+      const first = msg.split(' ')[0].split(':')[0];
+      throw new CloudError(r.status === 404 ? 'NOT_FOUND' : /^[A-Z_]+$/.test(first) ? first : (j.error?.status || 'HTTP_' + r.status), msg);
+    }
+    return j;
+  },
+  keep(r, email) {
+    Cloud.set({ email, uid: r.localId, token: r.idToken, refresh: r.refreshToken, expires: Date.now() + (Number(r.expiresIn || 3600) - 120) * 1000, offline: false });
+  },
+  async signUp(email, password) { Cloud.keep(await Cloud.http('POST', `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB.key}`, { email, password, returnSecureToken: true }), email); },
+  async signIn(email, password) { Cloud.keep(await Cloud.http('POST', `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB.key}`, { email, password, returnSecureToken: true }), email); },
+  async reset(email) { await Cloud.http('POST', `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FB.key}`, { requestType: 'PASSWORD_RESET', email }); },
+  async token() {
+    const c = Cloud.get();
+    if (c.token && Date.now() < c.expires) return c.token;
+    if (!c.refresh) throw new CloudError('NO_SESSION', 'Faça login novamente');
+    const r = await Cloud.http('POST', `https://securetoken.googleapis.com/v1/token?key=${FB.key}`, null, null, 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(c.refresh));
+    Cloud.set({ token: r.id_token, refresh: r.refresh_token, expires: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 });
+    return r.id_token;
+  },
+  base() { return `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents/users/${Cloud.get().uid}`; },
+  async remoteUpdatedAt() {
+    try { const d = await Cloud.http('GET', Cloud.base() + '?mask.fieldPaths=updatedAt', null, await Cloud.token()); return Number(d.fields?.updatedAt?.integerValue || 0); }
+    catch (e) { if (e.code === 'NOT_FOUND') return null; throw e; }
+  },
+  async pull() {
+    const tk = await Cloud.token();
+    let doc;
+    try { doc = await Cloud.http('GET', Cloud.base(), null, tk); } catch (e) { if (e.code === 'NOT_FOUND') return null; throw e; }
+    const data = doc.fields?.data?.stringValue; if (!data) return null;
+    const o = JSON.parse(data); o.icons = {}; o.companyLogo = null;
+    const hashes = {};
+    let pageToken = '';
+    do {
+      const r = await Cloud.http('GET', Cloud.base() + '/images?pageSize=300' + (pageToken ? '&pageToken=' + pageToken : ''), null, tk);
+      for (const d of r.documents || []) {
+        const name = d.name.split('/').pop(), b64 = d.fields?.b64?.stringValue; if (!b64) continue;
+        hashes[name] = await sha(b64);
+        if (name === 'logo') o.companyLogo = b64; else if (name.startsWith('icon_')) o.icons[name.slice(5)] = b64;
+      }
+      pageToken = r.nextPageToken || '';
+    } while (pageToken);
+    Cloud.set({ imgHashes: hashes });
+    return { updatedAt: Number(doc.fields?.updatedAt?.integerValue || 0), data: o };
+  },
+  async push(state) {
+    const tk = await Cloud.token();
+    const images = {};
+    for (const [id, b] of Object.entries(state.icons || {})) if (b) images['icon_' + id] = b.replace(/^data:[^,]*,/, '');
+    if (state.companyLogo) images.logo = state.companyLogo;
+    const old = Cloud.get().imgHashes || {}, now = {};
+    for (const [name, b64] of Object.entries(images)) {
+      const h = await sha(b64);
+      if (old[name] !== h) await Cloud.http('PATCH', Cloud.base() + '/images/' + name, { fields: { b64: { stringValue: b64 } } }, tk);
+      now[name] = h;
+    }
+    for (const name of Object.keys(old)) if (!images[name]) { try { await Cloud.http('DELETE', Cloud.base() + '/images/' + name, null, tk); } catch (e) {} }
+    Cloud.set({ imgHashes: now });
+    const data = { ...state }; delete data.icons; delete data.companyLogo;
+    const stamp = Date.now();
+    await Cloud.http('PATCH', Cloud.base(), { fields: { data: { stringValue: JSON.stringify(data) }, updatedAt: { integerValue: String(stamp) } } }, tk);
+    Cloud.set({ lastSynced: stamp, lastSyncTime: stamp, dirty: false });
+  },
+};
+async function sha(s) { const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+function friendly(e) {
+  return ({
+    NETWORK: 'Sem conexão com a internet. Tente de novo.', EMAIL_EXISTS: 'Já existe uma conta com esse e-mail. Use Entrar.',
+    EMAIL_NOT_FOUND: 'E-mail ou senha incorretos.', INVALID_LOGIN_CREDENTIALS: 'E-mail ou senha incorretos.', INVALID_PASSWORD: 'E-mail ou senha incorretos.',
+    INVALID_EMAIL: 'E-mail inválido.', WEAK_PASSWORD: 'A senha precisa ter pelo menos 6 caracteres.', MISSING_PASSWORD: 'Digite a senha.',
+    USER_DISABLED: 'Esta conta foi desativada.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Muitas tentativas. Espere alguns minutos.',
+    NO_SESSION: 'Sua sessão expirou. Entre de novo.', TOKEN_EXPIRED: 'Sua sessão expirou. Entre de novo.', INVALID_REFRESH_TOKEN: 'Sua sessão expirou. Entre de novo.',
+    PERMISSION_DENIED: 'Sem permissão para acessar os dados da conta.',
+  })[e.code] || ('Erro: ' + e.message);
+}
+function syncedText() {
+  const t = Cloud.get().lastSyncTime; if (!t) return 'Ainda não sincronizado';
+  const d = new Date(t), n = new Date(), same = d.toDateString() === n.toDateString();
+  return 'Sincronizado ' + (same ? 'às ' : `em ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} `) + `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function setSync(s) { syncStatus = s; const el = $('#syncst'); if (el) el.textContent = s; }
+async function pushNow() {
+  if (!Cloud.loggedIn()) return null;
+  clearTimeout(pushT);
+  setSync('Enviando…');
+  try { await Cloud.push(S); setSync(syncedText()); return null; }
+  catch (e) { setSync('Não sincronizado: ' + friendly(e)); return e; }
+}
+function applyRemote(r) {
+  S = normalize(r.data);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  Cloud.set({ lastSynced: r.updatedAt, lastSyncTime: Date.now(), dirty: false });
+}
+async function syncFromCloud(force) {
+  if (!Cloud.loggedIn()) return;
+  setSync('Verificando…');
+  try {
+    const remote = await Cloud.remoteUpdatedAt();
+    const c = Cloud.get();
+    if (c.dirty || remote == null) { await pushNow(); return; }
+    if (remote > (c.lastSynced || 0) || force) {
+      const r = await Cloud.pull();
+      if (r && !Cloud.get().dirty) { applyRemote(r); if (!onLogin && !document.querySelector('.overlay')) render(); }
+    } else Cloud.set({ lastSyncTime: Date.now() });
+    setSync(syncedText());
+  } catch (e) {
+    if (['NO_SESSION', 'INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_NOT_FOUND', 'USER_DISABLED'].includes(e.code)) { Cloud.clear(); toast('Sua sessão expirou. Entre de novo.'); loginScreen(); }
+    else setSync('Não sincronizado: ' + friendly(e));
+  }
+}
+function contaCard() {
+  const c = Cloud.get();
+  if (Cloud.loggedIn()) {
+    return `<div class="card"><h3>Conta</h3><p>Conectado como <b>${esc(c.email)}</b></p><p class="sub" id="syncst">${esc(syncStatus || syncedText())}</p>
+      <p class="sub">Seus dados são salvos na conta automaticamente. Entre com o mesmo e-mail e senha em outro iPhone, celular ou tablet para ver tudo.</p>
+      <div class="btns"><button class="btn" data-a="syncnow">Sincronizar agora</button><button class="btn o" data-a="logout">Sair</button></div></div>`;
+  }
+  return `<div class="card"><h3>Conta</h3><p class="sub">Você está usando sem conta: os dados ficam só neste aparelho. Crie uma conta (ou entre) para acessar em qualquer aparelho.</p>
+    <div class="btns"><button class="btn" data-a="gologin">Entrar ou criar conta</button></div></div>`;
+}
+function loginScreen() {
+  onLogin = true; closeModal();
+  applyTheme();
+  document.body.classList.add('login');
+  const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:72px;max-width:220px;object-fit:contain;display:block;margin:24px auto 8px">` : '<div style="height:40px"></div>';
+  $('#content').innerHTML = `<div class="loginbox">${logo}<h1 style="text-align:center;color:var(--primary);margin:6px 0">${esc(S.companyName.trim() || 'Minhas Metas')}</h1>
+    <p class="sub" style="text-align:center">Entre com sua conta para ver suas metas e lançamentos em qualquer aparelho.</p>
+    <form class="card" id="lform" onsubmit="return false">
+      <label class="f">E-mail</label><input class="txt" id="lemail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" value="${esc(Cloud.get().email || '')}" placeholder="seu@email.com">
+      <label class="f">Senha</label><input class="txt" id="lpass" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres">
+      <p class="sub" id="lmsg" style="min-height:1.2em;margin:8px 0"></p>
+      <button class="btn" style="width:100%" data-a="login" data-v="0">Entrar</button>
+      <button class="btn o" style="width:100%;margin-top:8px" data-a="login" data-v="1">Criar conta</button>
+      <button class="link" style="width:100%;margin-top:12px;font-weight:700" data-a="forgot">Esqueci minha senha</button>
+    </form>
+    <button class="link" style="width:100%;margin-top:6px;text-decoration:underline;color:var(--text2)" data-a="offline">Usar sem conta (dados só neste aparelho)</button></div>`;
+}
+function lmsg(t, err) { const m = $('#lmsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#D32F2F' : 'var(--text2)'; } }
+function lbusy(b) { document.querySelectorAll('#lform button').forEach((x) => { x.disabled = b; x.style.opacity = b ? 0.5 : 1; }); }
+function leaveLogin() { onLogin = false; document.body.classList.remove('login'); tab = 0; render(); }
+async function doLogin(create) {
+  const email = $('#lemail').value.trim(), pass = $('#lpass').value;
+  if (!email.includes('@')) return lmsg('Digite um e-mail válido.', true);
+  if (pass.length < 6) return lmsg('A senha precisa ter pelo menos 6 caracteres.', true);
+  document.activeElement?.blur();
+  lbusy(true); lmsg(create ? 'Criando conta…' : 'Entrando…');
+  try { create ? await Cloud.signUp(email, pass) : await Cloud.signIn(email, pass); }
+  catch (e) { lbusy(false); return lmsg(friendly(e), true); }
+  let remote;
+  try { remote = await Cloud.pull(); }
+  catch (e) { leaveLogin(); toast('Entrou, mas não foi possível baixar os dados agora.'); return; }
+  if (!remote) { Cloud.set({ dirty: true }); leaveLogin(); await pushNow(); toast('Conta pronta! Seus dados deste aparelho foram salvos na conta.'); return; }
+  const hasLocal = Object.values(S.months).some(hasAnyData);
+  if (!hasLocal) { applyRemote(remote); leaveLogin(); toast('Dados da conta carregados'); return; }
+  modal('Esta conta já tem dados', `<p>Este aparelho também tem metas e lançamentos. O que você quer fazer?</p><p class="sub">• Usar os da conta: o que está neste aparelho é substituído.<br>• Usar os deste aparelho: os dados da conta são substituídos.</p>`,
+    [['Usar os deste aparelho', 'o', () => { Cloud.set({ dirty: true }); setTimeout(() => { leaveLogin(); pushNow(); }); }],
+     ['Usar os da conta', '', () => { applyRemote(remote); setTimeout(leaveLogin); }]]);
+  document.querySelector('.overlay').onclick = null;
+}
+async function doForgot() {
+  const email = $('#lemail').value.trim();
+  if (!email.includes('@')) return lmsg('Digite seu e-mail acima e toque de novo em "Esqueci minha senha".', true);
+  lbusy(true); lmsg('Enviando e-mail…');
+  try { await Cloud.reset(email); lmsg(`Enviamos um e-mail para ${email} com um link para criar uma nova senha. Confira também o spam.`); }
+  catch (e) { lmsg(friendly(e), true); }
+  lbusy(false);
+}
+function doLogout() {
+  modal('Sair da conta', '<p>Seus dados continuam guardados na conta, e saem deste aparelho. Para ver de novo, é só entrar com o mesmo e-mail e senha.</p>', [['Cancelar', 'o', null], ['Sair', '', () => {
+    const finish = () => { const email = Cloud.get().email; Cloud.clear(); Cloud.set({ email }); localStorage.removeItem(KEY); S = freshState(); tab = 0; loginScreen(); };
+    if (!Cloud.get().dirty) { finish(); return; }
+    toast('Enviando últimas alterações…');
+    pushNow().then((err) => {
+      if (!err) return finish();
+      modal('Não foi possível enviar', `<p>As últimas alterações deste aparelho ainda não foram para a conta (${esc(friendly(err))}).</p><p>Se sair agora, elas serão perdidas.</p>`, [['Cancelar', 'o', null], ['Sair mesmo assim', 'r', finish]]);
+    });
+  }]]);
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a;
+  if (a === 'login') doLogin(el.dataset.v === '1');
+  else if (a === 'forgot') doForgot();
+  else if (a === 'offline') { Cloud.set({ offline: true }); leaveLogin(); }
+  else if (a === 'gologin') { Cloud.set({ offline: false }); loginScreen(); }
+  else if (a === 'logout') doLogout();
+  else if (a === 'syncnow') { Cloud.get().dirty ? pushNow() : syncFromCloud(true); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!Cloud.loggedIn()) return;
+  if (document.visibilityState === 'hidden') { if (Cloud.get().dirty) pushNow(); }
+  else syncFromCloud();
+});
+
 // ======================================================= início
 load();
-render();
+if (!Cloud.loggedIn() && !Cloud.get().offline) loginScreen();
+else { render(); syncFromCloud(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
