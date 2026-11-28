@@ -1,6 +1,6 @@
 {
- "versionCode": 12,
- "versionName": "1.10",
+ "versionCode": 13,
+ "versionName": "1.11",
  "url": "https://thiagoawsjc.github.io/minhas-metas/android/MinhasMetas.apk",
- "notas": "Novo modelo de comissão: % de comissão por níveis ou proporcional, somando entre indicadores. Aviso de nova versão ao sincronizar."
+ "notas": "Comissão individual por indicador: em cada nível, ganho em R$ fixo, % ou pelo realizado. Resumo da comissão na lista de indicadores."
 }

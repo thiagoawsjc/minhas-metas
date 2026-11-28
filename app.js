@@ -94,8 +94,8 @@ function freshState() {
 }
 function normalize(o) {
   const s = freshState();
-  s.indicators = (o.indicators || []).map((i) => ({ id: String(i.id), name: String(i.name), type: TYPES[i.type] ? i.type : 'NUMERO', commMode: [0, 1, 2, 3].includes(Number(i.commMode)) ? Number(i.commMode) : (i.commPct ? 1 : 0), commPct: Number(i.commMode) === 1 || (i.commMode == null && !!i.commPct),
-    levels: (i.levels || []).map((l) => ({ pct: Number(l.pct) || 0, value: Number(l.value) || 0 })).sort((a, b) => a.pct - b.pct) }));
+  s.indicators = (o.indicators || []).map((i) => ({ id: String(i.id), name: String(i.name), type: TYPES[i.type] ? i.type : 'NUMERO', 
+    levels: (i.levels || []).map((l) => ({ pct: Number(l.pct) || 0, value: Number(l.value) || 0, unit: Comm.unitOf(l.unit, i) })).sort((a, b) => a.pct - b.pct) }));
   s.months = {};
   for (const [k, m] of Object.entries(o.months || {})) {
     const actuals = {};
@@ -266,16 +266,10 @@ function painel() {
   h += '<div class="btns" style="margin:0 0 10px"><button class="btn" style="width:100%" data-a="dash">📤 Compartilhar dashboard</button></div>';
   h += sortSelector();
   const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
-  const comms = list.map(([ind, r]) => Comm.compute(ind.levels || [], ind.commMode || 0, r.goal, r.done)).filter(Boolean);
+  const comms = list.map(([ind, r]) => [ind, Comm.compute(ind.levels || [], r.goal, r.done, ind.type)]).filter(([, c]) => c);
   if (comms.length) {
-    const sum = (l, k) => l.reduce((a, c) => a + c[k], 0), money = comms.filter((c) => !c.isPct), pcts = comms.filter((c) => c.isPct);
-    h += `<div class="card"><h3>Minha comissão em ${monthName(ym)}</h3>`;
-    if (money.length) { const now = sum(money, 'current'), max = sum(money, 'max');
-      h += (pcts.length ? '<p class="sub b" style="margin:4px 0">Em reais</p>' : '') + row('Ganhando agora', fMoney.format(now), { b: 1, c: bandColor(1000) }) + row('Ganho máximo possível', fMoney.format(max)) +
-        (max - now > 0.005 ? row('Ainda dá para ganhar', fMoney.format(max - now), { b: 1, c: toCss(S.palette.primary) }) : ''); }
-    if (pcts.length) { const now = sum(pcts, 'current'), max = sum(pcts, 'max');
-      h += (money.length ? '<p class="sub b" style="margin:10px 0 4px">Em % de comissão</p>' : '') + row('% de comissão agora', Comm.fmt(now, 2), { b: 1, c: bandColor(1000) }) + row('% máximo possível', Comm.fmt(max, 2)) +
-        (max - now > 0.005 ? row('Ainda dá para somar', Comm.fmt(max - now, 2), { b: 1, c: toCss(S.palette.primary) }) : ''); }
+    h += `<div class="card"><h3>Minha comissão em ${monthName(ym)}</h3><p class="sub">Cada indicador tem a sua comissão.</p>`;
+    for (const [ind, c] of comms) h += row(esc(ind.name), c.nowText, { b: 1, c: c.level ? bandColor(1000) : toCss(S.palette.textSecondary) }) + `<p class="sub" style="margin:0 0 6px">máximo ${c.maxText} (com ${fmtIn(c.top.pct)}% da meta)</p>`;
     h += '</div>';
   }
   for (const [ind, r] of list) h += indicatorCard(ind, r, m);
@@ -294,16 +288,13 @@ const loadImg = (src) => new Promise((res) => { if (!src) return res(null); cons
 async function drawDashboard(land) {
   const m = month(ym), pal = S.palette;
   const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
-  const items = await Promise.all(list.map(async ([ind, r]) => ({ ind, r, icon: await loadImg(iconSrc(ind.id)), daily: dailyText(ind, r, m), comm: Comm.compute(ind.levels || [], ind.commMode || 0, r.goal, r.done) })));
+  const items = await Promise.all(list.map(async ([ind, r]) => ({ ind, r, icon: await loadImg(iconSrc(ind.id)), daily: dailyText(ind, r, m), comm: Comm.compute(ind.levels || [], r.goal, r.done, ind.type) })));
   const logo = await loadImg(S.companyLogo ? 'data:image/png;base64,' + S.companyLogo : null);
   const W = land ? 1920 : 1080, pad = 40, gap = 22, cols = land ? 2 : 1;
   const withGoal = items.filter((i) => i.r.goal > 0), comms = items.map((i) => i.comm).filter(Boolean);
   const avg = withGoal.length ? withGoal.reduce((a, i) => a + i.r.pct, 0) / withGoal.length : 0;
   const tiles = [['% médio das metas', fmtPct(avg), bandColor(avg)], ['Metas batidas', `${withGoal.filter((i) => i.r.missing <= 0).length} de ${withGoal.length}`, toCss(pal.text)]];
-  const cMoney = comms.filter((c) => !c.isPct), cPct = comms.filter((c) => c.isPct), csum = (l, k) => l.reduce((a, c) => a + c[k], 0);
-  if (cMoney.length) tiles.push(['Comissão agora', fMoney.format(csum(cMoney, 'current')), bandColor(1000)], ['Comissão máxima', fMoney.format(csum(cMoney, 'max')), toCss(pal.text)]);
-  if (cPct.length) tiles.push(['% de comissão agora', Comm.fmt(csum(cPct, 'current'), 2), bandColor(1000)], ['% de comissão máximo', Comm.fmt(csum(cPct, 'max'), 2), toCss(pal.text)]);
-  const tCols = land ? Math.min(tiles.length, 4) : 2, tRows = Math.ceil(tiles.length / tCols), headH = 190, tileH = 134, cardH = 300 + (comms.length ? 94 : 0), rows = Math.ceil(items.length / cols);
+  const tCols = land ? tiles.length : 2, tRows = Math.ceil(tiles.length / tCols), headH = 190, tileH = 134, cardH = 300 + (comms.length ? 94 : 0), rows = Math.ceil(items.length / cols);
   const H = pad + headH + 28 + tRows * tileH + (tRows - 1) * 20 + 28 + rows * cardH + Math.max(0, rows - 1) * gap + 30 + 50 + pad;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
@@ -352,7 +343,7 @@ async function drawDashboard(land) {
     rowL('Meta dia', it.daily);
     if (comms.length) {
       rr(ix, ly - 14, right - ix, 60, 16, bandColor(1000) + '1A');
-      if (it.comm) { text('💰 Comissão agora: ' + Comm.fmt(it.comm.current, it.comm.mode), ix + 18, ly + 25, 24, tx1, true, 'left', (right - ix) * 0.62); text('máx. ' + Comm.fmt(it.comm.max, it.comm.mode), right - 18, ly + 25, 24, t2, false, 'right'); }
+      if (it.comm) { text('💰 Comissão agora: ' + it.comm.nowText, ix + 18, ly + 25, 24, tx1, true, 'left', (right - ix) * 0.62); text('máx. ' + it.comm.maxText, right - 18, ly + 25, 24, t2, false, 'right'); }
       else text('Sem comissão cadastrada', ix + 18, ly + 25, 22, t2);
     }
   });
@@ -374,32 +365,38 @@ function dashDialog() {
 
 // ======================================================= comissão
 const Comm = {
-  // modo: 0 = R$ fixo por nível; 1 = % sobre o realizado; 2 = % de comissão por níveis; 3 = % de comissão proporcional
-  fmt: (v, mode) => mode >= 2 ? fmtIn(v) + '%' : fMoney.format(v),
-  gainAt: (l, done, mode) => mode === 1 ? done * l.value / 100 : l.value,
-  proportional(sorted, pct) {
-    if (pct <= 0) return 0; let px = 0, pv = 0;
-    for (const l of sorted) { if (pct < l.pct) return l.pct - px <= 0 ? l.value : pv + (l.value - pv) * (pct - px) / (l.pct - px); px = l.pct; pv = l.value; }
-    return pv;
+  // unidade do ganho de cada nível: 0 = valor fixo em R$; 1 = percentual; 2 = pelo realizado (% das vendas em R$, ou R$ por unidade em quantidade)
+  unitOf(u, ind) {
+    if (typeof u === 'number' && u >= 0 && u <= 2) return u;
+    if (u === '%') return 1; if (u === 'real') return 2; if (u === 'R$') return 0;
+    const m = Number(ind.commMode ?? (ind.commPct ? 1 : 0)); return m === 1 ? 2 : m >= 2 ? 1 : 0; // versões antigas
   },
-  compute(levels, pctMode, goal, done) {
+  unitKey: (u) => (u === 1 ? '%' : u === 2 ? 'real' : 'R$'),
+  unitLabels: (type) => ['R$ fixo', '%', type === 'MOEDA' ? '% das vendas' : 'R$ por unidade'],
+  gain: (l, done, type) => (l.unit === 2 ? (type === 'MOEDA' ? done * l.value / 100 : done * l.value) : l.value),
+  fmt: (v, l) => (l.unit === 1 ? fmtIn(v) + '%' : fMoney.format(v)),
+  gainText: (l, type) => (l.unit === 1 ? fmtIn(l.value) + '%' : l.unit === 2 ? (type === 'MOEDA' ? fmtIn(l.value) + '% das vendas' : fMoney.format(l.value) + ' por unidade') : fMoney.format(l.value)),
+  levelText: (l, type) => `A partir de ${fmtIn(l.pct)}% da meta → ` + Comm.gainText(l, type),
+  summary: (levels, type) => [...levels].sort((a, b) => a.pct - b.pct).map((l) => `${fmtIn(l.pct)}% → ` + Comm.gainText(l, type)).join(' · '),
+  compute(levels, goal, done, type) {
     if (!levels.length || goal <= 0) return null;
     const sorted = [...levels].sort((a, b) => a.pct - b.pct), pct = done / goal * 100;
-    const level = [...sorted].reverse().find((l) => pct >= l.pct) || null, next = sorted.find((l) => l.pct > pct) || null;
-    const current = pctMode === 3 ? Comm.proportional(sorted, pct) : level ? Comm.gainAt(level, done, pctMode) : 0, top = sorted[sorted.length - 1];
-    return { current, level, next, top, nextGain: next ? Comm.gainAt(next, goal * next.pct / 100, pctMode) : 0,
-      missingForNext: next ? Math.max(0, goal * next.pct / 100 - done) : 0, max: Math.max(Comm.gainAt(top, goal * top.pct / 100, pctMode), current), mode: pctMode, isPct: pctMode >= 2 };
+    const level = [...sorted].reverse().find((l) => pct >= l.pct) || null, next = sorted.find((l) => l.pct > pct) || null, top = sorted[sorted.length - 1];
+    const current = level ? Comm.gain(level, done, type) : 0;
+    return { level, next, top, current, missingForNext: next ? Math.max(0, goal * next.pct / 100 - done) : 0,
+      nowText: level ? Comm.fmt(current, level) : Comm.fmt(0, top),
+      nextText: next ? Comm.fmt(Comm.gain(next, goal * next.pct / 100, type), next) : '',
+      maxText: Comm.fmt(Math.max(Comm.gain(top, goal * top.pct / 100, type), level === top ? current : 0), top) };
   },
 };
-const levelText = (l, mode) => `${fmtIn(l.pct)}% da meta → ` + (mode === 1 ? `${fmtIn(l.value)}% do realizado` : mode >= 2 ? `${fmtIn(l.value)}% de comissão` : fMoney.format(l.value));
 function commissionBox(ind, r) {
-  const c = Comm.compute(ind.levels || [], ind.commMode || 0, r.goal, r.done); if (!c) return '';
+  const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type); if (!c) return '';
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
-  let h = `<div class="goalbox" style="background:${ok}1A"><div class="b">💰 Comissão</div>` + row('Ganhando agora', Comm.fmt(c.current, c.mode), { b: 1, c: c.current > 0 ? ok : t2 }) +
-    `<p class="sub" style="margin:0">${c.level ? 'Nível atingido: ' + esc(levelText(c.level, c.mode)) : `Ainda não chegou no 1º nível (${fmtIn(Math.min(...ind.levels.map((l) => l.pct)))}% da meta)`}</p>`;
-  if (c.next) h += row(`Próximo nível (${fmtIn(c.next.pct)}%)`, Comm.fmt(c.nextGain, c.mode), { b: 1, c: toCss(S.palette.primary) }) + `<p class="sub" style="margin:0">Faltam ${fmtVal(c.missingForNext, ind.type)} para chegar lá</p>`;
-  h += row(`Ganho máximo (${fmtIn(c.top.pct)}%)`, Comm.fmt(c.max, c.mode));
-  for (const l of [...ind.levels].sort((a, b) => a.pct - b.pct)) { const ok2 = r.pct >= l.pct; h += `<div style="font-size:.85em;color:${ok2 ? ok : t2};${ok2 ? 'font-weight:700' : ''}">${ok2 ? '✓' : '○'} ${esc(levelText(l, c.mode))}</div>`; }
+  let h = `<div class="goalbox" style="background:${ok}1A"><div class="b">💰 Comissão</div>` + row('Ganhando agora', c.nowText, { b: 1, c: c.current > 0 ? ok : t2 }) +
+    `<p class="sub" style="margin:0">${c.level ? 'Nível atingido: ' + esc(Comm.levelText(c.level, ind.type)) : `Ainda não chegou no 1º nível (${fmtIn(Math.min(...ind.levels.map((l) => l.pct)))}% da meta)`}</p>`;
+  if (c.next) h += row(`Próximo nível (${fmtIn(c.next.pct)}%)`, c.nextText, { b: 1, c: toCss(S.palette.primary) }) + `<p class="sub" style="margin:0">Faltam ${fmtVal(c.missingForNext, ind.type)} para chegar lá</p>`;
+  h += row(`Ganho máximo (${fmtIn(c.top.pct)}%)`, c.maxText);
+  for (const l of [...ind.levels].sort((a, b) => a.pct - b.pct)) { const ok2 = r.pct >= l.pct; h += `<div style="font-size:.85em;color:${ok2 ? ok : t2};${ok2 ? 'font-weight:700' : ''}">${ok2 ? '✓' : '○'} ${esc(Comm.levelText(l, ind.type))}</div>`; }
   return h + '</div>';
 }
 
@@ -495,7 +492,7 @@ function metas() {
 function indicadoresCard(m) {
   let h = `<div class="card"><h3>Indicadores e metas de ${monthName(ym)}</h3><p class="sub">Digite a meta do mês embaixo de cada indicador (salva sozinha). Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>`;
   S.indicators.forEach((ind, i) => {
-    h += `<div class="row" style="padding:10px 0 2px"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div></div>
+    h += `<div class="row" style="padding:10px 0 2px"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div><div class="sub" style="margin:0;${ind.levels?.length ? 'color:var(--primary);font-weight:700' : ''}">💰 ${ind.levels?.length ? 'Comissão: ' + esc(Comm.summary(ind.levels, ind.type)) : 'Sem comissão'}</div></div>
       <button class="link" data-a="up" data-v="${i}" ${i ? '' : 'disabled style="opacity:.3"'}>▲</button><button class="link" data-a="down" data-v="${i}" ${i < S.indicators.length - 1 ? '' : 'disabled style="opacity:.3"'}>▼</button>
       <button class="link" data-a="edit" data-v="${ind.id}">Editar</button><button class="link r" data-a="del" data-v="${ind.id}">Excluir</button></div>
       <div class="row" style="padding:0 0 8px 52px;gap:8px"><span class="sub" style="margin:0;white-space:nowrap">Meta do mês:</span><input class="num" inputmode="decimal" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0" style="flex:1"></div>`;
@@ -513,13 +510,12 @@ afterRender[2] = () => {
 
 function indicatorDialog(existing) {
   let type = existing?.type ?? 'MOEDA';
-  let mode = existing?.commMode || 0;
   const lv = (existing?.levels || []).map((l) => ({ ...l }));
   const body = `<label class="f">Nome do indicador</label><input class="txt" id="indname" value="${esc(existing?.name ?? '')}" placeholder="Ex.: Faturamento, Clientes novos, Ticket médio">
     <label class="f" style="margin-top:14px">Tipo de valor</label><div id="types"></div>
     <label class="f" style="margin-top:14px">Meta de ${monthName(ym)}</label><input class="num" inputmode="decimal" id="indgoal" value="${esc(fmtIn(existing ? month(ym).goals[existing.id] : null))}" placeholder="0">
-    <h3 style="margin-top:18px">Comissão</h3><p class="sub">Quanto você ganha ao atingir cada % da meta. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Ou, em % de comissão: 100% da meta → 20%. Deixe sem níveis se este indicador não paga comissão.</p>
-    <div id="cmode"></div><div id="clevels"></div><button class="btn o" data-x="addlv" style="margin-top:6px">+ Adicionar nível</button>` +
+    <h3 style="margin-top:18px">Comissão</h3><p class="sub">Quanto você ganha ao atingir cada % da meta. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Em cada nível, escolha se o ganho é valor fixo (R$), percentual (%) ou pelo realizado. Deixe sem níveis se este indicador não paga comissão.</p>
+    <div id="clevels"></div><button class="btn o" data-x="addlv" style="margin-top:6px">+ Adicionar nível</button>` +
     (existing ? `<label class="f" style="margin-top:14px">Ícone</label><div class="row">${iconHtml(existing, 'lg', true)}<button class="btn o" data-x="pick">${iconSrc(existing.id) ? 'Trocar imagem' : 'Escolher imagem'}</button>${iconSrc(existing.id) ? '<button class="btn r" data-x="rm">Remover</button>' : ''}</div>` : '');
   const sh = modal(existing ? 'Editar indicador' : 'Novo indicador', body, [
     ['Cancelar', 'o', null],
@@ -527,24 +523,23 @@ function indicatorDialog(existing) {
       const n = $('#indname', sh).value.trim();
       if (!n) { $('#indname', sh).placeholder = 'Informe um nome'; $('#indname', sh).focus(); return false; }
       let ind = existing; if (ind) { ind.name = n; ind.type = type; } else { ind = { id: newId(), name: n, type }; S.indicators.push(ind); }
-      ind.commMode = mode; ind.commPct = mode === 1; ind.levels = lv.filter((l) => l.pct > 0).sort((a, b) => a.pct - b.pct);
+      delete ind.commMode; delete ind.commPct; ind.levels = lv.filter((l) => l.pct > 0).sort((a, b) => a.pct - b.pct);
       const gv = parseNumber($('#indgoal', sh).value); const gm = month(ym); if (gv == null) delete gm.goals[ind.id]; else gm.goals[ind.id] = gv;
       save(); render();
     }],
   ]);
-  const lvBox = $('#clevels', sh), modeBox = $('#cmode', sh);
+  const lvBox = $('#clevels', sh);
   const paintLv = () => {
-    lvBox.innerHTML = lv.map((l, i) => `<div class="row" style="gap:6px;padding:4px 0"><span class="sub" style="margin:0">A partir de</span><input class="num" inputmode="decimal" data-lp="${i}" value="${esc(fmtIn(l.pct))}" style="flex:1;min-width:0"><span class="sub" style="margin:0">% →${mode ? '' : ' R$'}</span><input class="num" inputmode="decimal" data-lv="${i}" value="${esc(fmtIn(l.value))}" style="flex:1.4;min-width:0">${mode ? '<span class="sub" style="margin:0">%</span>' : ''}<button class="link r" data-x="rmlv" data-i="${i}" style="font-size:1.2em">✕</button></div>`).join('');
+    lvBox.innerHTML = lv.map((l, i) => `<div style="padding:6px 0"><div class="row" style="gap:6px"><span style="margin:0">${i + 1}º nível: a partir de</span><input class="num" inputmode="decimal" data-lp="${i}" value="${esc(fmtIn(l.pct))}" placeholder="100" style="flex:1;min-width:0"><span style="margin:0">% da meta</span><button class="link r" data-x="rmlv" data-i="${i}" style="font-size:1.2em">✕</button></div>
+      <div class="row" style="gap:6px;margin-top:4px"><span style="margin:0">ganho</span><input class="num" inputmode="decimal" data-lv="${i}" value="${esc(fmtIn(l.value))}" placeholder="0" style="flex:1;min-width:0"><span class="seg">${Comm.unitLabels(type).map((t, u) => `<button data-x="unit" data-i="${i}" data-u="${u}" class="${l.unit === u ? 'on' : ''}">${t}</button>`).join('')}</span></div></div>`).join('');
   };
-  const paintMode = () => { modeBox.innerHTML = [[0, 'Valor fixo em R$ por nível'], [1, '% sobre o valor realizado'], [2, '% de comissão por níveis (soma com os outros indicadores)'], [3, '% de comissão proporcional (vai subindo aos poucos até o nível)']].map(([v, l]) => `<div class="opt ${v === mode ? 'sel' : ''}" data-m="${v}">${v === mode ? '◉' : '○'}&nbsp; ${l}</div>`).join(''); };
-  paintMode(); paintLv();
-  modeBox.addEventListener('click', (e) => { const t = e.target.closest('[data-m]'); if (t) { mode = +t.dataset.m; paintMode(); paintLv(); } });
+  paintLv();
   lvBox.addEventListener('input', (e) => { const t = e.target; const v = parseNumber(t.value); if (t.dataset.lp != null && v != null) lv[+t.dataset.lp].pct = v; if (t.dataset.lv != null) lv[+t.dataset.lv].value = v ?? 0; });
-  lvBox.addEventListener('click', (e) => { const t = e.target.closest('[data-x=rmlv]'); if (t) { lv.splice(+t.dataset.i, 1); paintLv(); } });
-  sh.querySelector('[data-x=addlv]').addEventListener('click', () => { const last = lv.reduce((a, l) => (!a || l.pct > a.pct ? l : a), null); lv.push({ pct: last ? last.pct + 10 : (mode >= 2 ? 100 : 90), value: last ? last.value : 0 }); paintLv(); });
+  lvBox.addEventListener('click', (e) => { const t = e.target.closest('[data-x=rmlv]'); if (t) { lv.splice(+t.dataset.i, 1); paintLv(); } const u = e.target.closest('[data-x=unit]'); if (u) { lv[+u.dataset.i].unit = +u.dataset.u; paintLv(); } });
+  sh.querySelector('[data-x=addlv]').addEventListener('click', () => { const last = lv.reduce((a, l) => (!a || l.pct > a.pct ? l : a), null); lv.push({ pct: last ? last.pct + 10 : 100, value: last ? last.value : 0, unit: last ? last.unit : 0 }); paintLv(); });
   const paint = () => { $('#types', sh).innerHTML = Object.entries(TYPES).filter(([k]) => k !== 'PERCENTUAL').map(([k, l]) => `<div class="opt ${k === type ? 'sel' : ''}" data-t="${k}">${k === type ? '◉' : '○'}&nbsp; ${l}</div>`).join(''); };
   paint();
-  $('#types', sh).addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) { type = t.dataset.t; paint(); } });
+  $('#types', sh).addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) { type = t.dataset.t; paint(); paintLv(); } });
   sh.querySelector('[data-x=pick]')?.addEventListener('click', () => { closeModal(); pickIcon(existing.id); });
   sh.querySelector('[data-x=rm]')?.addEventListener('click', () => { delete S.icons[existing.id]; save(); closeModal(); render(); });
   if (!existing) setTimeout(() => $('#indname', sh).focus(), 50);
@@ -1081,7 +1076,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.10';
+const APP_VERSION = '1.11';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
