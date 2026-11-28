@@ -1,6 +1,6 @@
 {
- "versionCode": 8,
- "versionName": "1.7",
+ "versionCode": 9,
+ "versionName": "1.8",
  "url": "https://thiagoawsjc.github.io/minhas-metas/android/MinhasMetas.apk",
- "notas": "Novidades: arraste os quadros pela alça ⠿ para mudar a ordem; e-mail logado no topo; cor e tamanho do nome da empresa (Config > Empresa); tipo Percentual removido do cadastro."
+ "notas": "Novidades: botão Sair no topo; aba Lançar venda; meta do mês dentro de cada indicador; quadro Importar/Exportar metas."
 }

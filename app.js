@@ -137,7 +137,7 @@ const hasAnyData = (m) => Object.values(m.goals).some((v) => v !== 0) || Object.
 let ym = nowYm();
 let tab = 0;
 let showAllDays = false;
-const TABS = [['▦', 'Painel'], ['✎', 'Lançar'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config']];
+const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config']];
 const result = (ind, m, mym = ym) => Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today());
 const bandColor = (pct) => toCss(Calc.bandFor(pct, S.bands)?.color ?? S.palette.primary);
 const iconSrc = (id) => S.icons[id] ? (S.icons[id].startsWith('data:') ? S.icons[id] : 'data:image/png;base64,' + S.icons[id]) : null;
@@ -176,7 +176,7 @@ function render() {
   const isNow = ymCmp(ym, nowYm()) === 0;
   const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:calc(30px*min(var(--fs),1.4));max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button></div>` +
+  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() ? '<button class="fbtn" data-a="logout" style="background:var(--on-primary);color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = TABS.map(([i, l], k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${i}</span>${l}</button>`).join('');
@@ -343,13 +343,8 @@ function dayDialog(d) {
 // ======================================================= METAS
 function metas() {
   const m = month(ym);
-  let h = `<div class="card"><h3>Metas de ${monthName(ym)}</h3><p class="sub">Salvo automaticamente enquanto você digita.</p>`;
-  if (!S.indicators.length) h += '<p class="muted">Cadastre um indicador abaixo primeiro.</p>';
-  for (const ind of S.indicators) h += `<label class="f">${esc(ind.name)} · ${TYPES[ind.type]}</label><input class="num" inputmode="decimal" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0">`;
-  const prev = S.months[ymKey(addMonths(ym, -1))];
-  if (prev && Object.keys(prev.goals).length) h += '<div class="btns"><button class="btn o" data-a="copygoals">Copiar metas do mês anterior</button></div>';
-  h += '</div>';
-  h += `<div class="card"><h3>Metas no Excel</h3><p class="sub">Exporte as metas de todos os meses para uma planilha .xlsx, edite no Excel e importe de volta. Colunas: Mês (AAAA-MM), Indicador, Tipo, Meta. Indicador com nome novo é criado na importação. A planilha é a mesma do app Android.</p>
+  let h = indicadoresCard(m);
+  h += `<div class="card"><h3>Importar/Exportar metas</h3><p class="sub">Exporte as metas de todos os meses para uma planilha .xlsx, edite no Excel e importe de volta. Colunas: Mês (AAAA-MM), Indicador, Tipo, Meta. Indicador com nome novo é criado na importação. A planilha é a mesma do app Android.</p>
   <div class="btns"><button class="btn" data-a="xlsout">Exportar Excel</button><button class="btn o" data-a="xlsin">Importar Excel</button></div></div>`;
   // calendário
   const sel = new Set(m.workDays); const off = dow(ym, 1);
@@ -358,14 +353,19 @@ function metas() {
   for (let d = 1; d <= daysIn(ym); d++) h += `<div class="d ${sel.has(d) ? 'on' : ''}" data-a="wd" data-v="${d}">${d}</div>`;
   h += `</div><p class="b" style="color:var(--primary)" id="wdcount">${sel.size} dias úteis selecionados</p><div class="btns"><button class="btn o" data-a="wdsuggest">Sugerir seg–sex</button><button class="btn g" data-a="wdclear">Desmarcar todos</button></div></div>`;
   h += antecipacaoCard(m);
-  // indicadores
-  h += '<div class="card"><h3>Indicadores</h3><p class="sub">Valem para todos os meses. Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>';
+  return h;
+}
+function indicadoresCard(m) {
+  let h = `<div class="card"><h3>Indicadores e metas de ${monthName(ym)}</h3><p class="sub">Digite a meta do mês embaixo de cada indicador (salva sozinha). Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>`;
   S.indicators.forEach((ind, i) => {
-    h += `<div class="row" style="padding:6px 0"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div></div>
+    h += `<div class="row" style="padding:10px 0 2px"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div></div>
       <button class="link" data-a="up" data-v="${i}" ${i ? '' : 'disabled style="opacity:.3"'}>▲</button><button class="link" data-a="down" data-v="${i}" ${i < S.indicators.length - 1 ? '' : 'disabled style="opacity:.3"'}>▼</button>
-      <button class="link" data-a="edit" data-v="${ind.id}">Editar</button><button class="link r" data-a="del" data-v="${ind.id}">Excluir</button></div>`;
+      <button class="link" data-a="edit" data-v="${ind.id}">Editar</button><button class="link r" data-a="del" data-v="${ind.id}">Excluir</button></div>
+      <div class="row" style="padding:0 0 8px 52px;gap:8px"><span class="sub" style="margin:0;white-space:nowrap">Meta do mês:</span><input class="num" inputmode="decimal" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0" style="flex:1"></div>`;
   });
-  return h + '<div class="btns"><button class="btn" data-a="add">+ Adicionar indicador</button></div></div>';
+  if (!S.indicators.length) h += '<p class="muted">Nenhum indicador ainda. Toque em + Adicionar indicador.</p>';
+  const prev = S.months[ymKey(addMonths(ym, -1))];
+  return h + '<div class="btns"><button class="btn" data-a="add">+ Adicionar indicador</button>' + (prev && Object.keys(prev.goals).length ? '<button class="btn o" data-a="copygoals">Copiar metas do mês anterior</button>' : '') + '</div></div>';
 }
 afterRender[2] = () => {
   const m = month(ym);
@@ -377,14 +377,16 @@ afterRender[2] = () => {
 function indicatorDialog(existing) {
   let type = existing?.type ?? 'MOEDA';
   const body = `<label class="f">Nome do indicador</label><input class="txt" id="indname" value="${esc(existing?.name ?? '')}" placeholder="Ex.: Faturamento, Clientes novos, Ticket médio">
-    <label class="f" style="margin-top:14px">Tipo de valor</label><div id="types"></div>` +
+    <label class="f" style="margin-top:14px">Tipo de valor</label><div id="types"></div>
+    <label class="f" style="margin-top:14px">Meta de ${monthName(ym)}</label><input class="num" inputmode="decimal" id="indgoal" value="${esc(fmtIn(existing ? month(ym).goals[existing.id] : null))}" placeholder="0">` +
     (existing ? `<label class="f" style="margin-top:14px">Ícone</label><div class="row">${iconHtml(existing, 'lg', true)}<button class="btn o" data-x="pick">${iconSrc(existing.id) ? 'Trocar imagem' : 'Escolher imagem'}</button>${iconSrc(existing.id) ? '<button class="btn r" data-x="rm">Remover</button>' : ''}</div>` : '');
   const sh = modal(existing ? 'Editar indicador' : 'Novo indicador', body, [
     ['Cancelar', 'o', null],
     ['Salvar', '', (sh) => {
       const n = $('#indname', sh).value.trim();
       if (!n) { $('#indname', sh).placeholder = 'Informe um nome'; $('#indname', sh).focus(); return false; }
-      if (existing) { existing.name = n; existing.type = type; } else S.indicators.push({ id: newId(), name: n, type });
+      let ind = existing; if (ind) { ind.name = n; ind.type = type; } else { ind = { id: newId(), name: n, type }; S.indicators.push(ind); }
+      const gv = parseNumber($('#indgoal', sh).value); const gm = month(ym); if (gv == null) delete gm.goals[ind.id]; else gm.goals[ind.id] = gv;
       save(); render();
     }],
   ]);
@@ -925,7 +927,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
