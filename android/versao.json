@@ -1,6 +1,6 @@
 {
- "versionCode": 7,
- "versionName": "1.6",
+ "versionCode": 8,
+ "versionName": "1.7",
  "url": "https://thiagoawsjc.github.io/minhas-metas/android/MinhasMetas.apk",
- "notas": "Novidade: aviso de nova versão no topo do app."
+ "notas": "Novidades: arraste os quadros pela alça ⠿ para mudar a ordem; e-mail logado no topo; cor e tamanho do nome da empresa (Config > Empresa); tipo Percentual removido do cadastro."
 }

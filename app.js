@@ -90,7 +90,7 @@ const newId = () => 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1
 let S; // estado
 function freshState() {
   return { version: 1, indicators: [{ id: newId(), name: 'Vendas (R$)', type: 'MOEDA' }, { id: newId() + 'b', name: 'Quantidade de vendas', type: 'NUMERO' }],
-    months: {}, bands: defaultBands(), palette: { ...PRESETS[0][1] }, sortMode: 'CADASTRO', historyOrder: 0, defaultDaysBefore: 3, fontScale: 1, icons: {}, companyName: '', companyLogo: null, collapsed: [] };
+    months: {}, bands: defaultBands(), palette: { ...PRESETS[0][1] }, sortMode: 'CADASTRO', historyOrder: 0, defaultDaysBefore: 3, fontScale: 1, icons: {}, companyName: '', companyLogo: null, companyColor: 0, companySize: 16, collapsed: [], cardOrder: {} };
 }
 function normalize(o) {
   const s = freshState();
@@ -110,6 +110,9 @@ function normalize(o) {
   s.collapsed = Array.isArray(o.collapsed) ? o.collapsed : [];
   s.companyName = o.companyName || '';
   s.companyLogo = o.companyLogo || null;
+  s.companyColor = (o.companyColor | 0) || 0;
+  s.cardOrder = (o.cardOrder && typeof o.cardOrder === 'object') ? JSON.parse(JSON.stringify(o.cardOrder)) : {};
+  s.companySize = Number(o.companySize) || 16;
   s.icons = { ...(o.icons || {}) }; // id -> base64 (sem prefixo data:)
   return s;
 }
@@ -173,7 +176,7 @@ function render() {
   const isNow = ymCmp(ym, nowYm()) === 0;
   const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:calc(30px*min(var(--fs),1.4));max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = `<div class="toprow">${logo}<span class="t" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${S.companyName.trim() ? 'font-weight:700' : ''}">${esc(title)} · ${TABS[tab][1]}</span><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button></div>` +
+  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button></div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = TABS.map(([i, l], k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${i}</span>${l}</button>`).join('');
@@ -187,24 +190,54 @@ const afterRender = {};
 // Recolher / expandir cada quadro
 function cardKey(card) { const f = card.firstElementChild; const t = f && (f.matches('h3,.n,.b') ? f : f.querySelector('h3,.n,.b')) || f; return tab + ':' + ((t?.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 40) + (tab === 1 ? '/' + ym.m : ''); }
 function setupCollapse(c) {
-  const cards = [...c.querySelectorAll(':scope > .card')];
+  let cards = [...c.querySelectorAll(':scope > .card')].filter((cd) => cd.firstElementChild && cd.children.length >= 2);
+  for (const card of cards) card.dataset.key = cardKey(card);
+  const saved = S.cardOrder[tab];
+  if (saved && cards.length > 1) {
+    const marks = cards.map((cd) => { const m = document.createComment(''); cd.before(m); return m; });
+    const sorted = cards.map((cd, i) => [cd, i]).sort((a, b) => { const ia = saved.indexOf(a[0].dataset.key), ib = saved.indexOf(b[0].dataset.key); return (ia < 0 ? 1e4 + a[1] : ia) - (ib < 0 ? 1e4 + b[1] : ib); }).map((x) => x[0]);
+    sorted.forEach((cd, i) => marks[i].replaceWith(cd));
+    cards = sorted;
+  }
   if (cards.length > 1) {
     const bar = document.createElement('div'); bar.className = 'collbar';
-    bar.innerHTML = '<button class="link" data-a="collall" data-v="1">Recolher tudo</button><button class="link" data-a="collall" data-v="0">Expandir tudo</button>';
+    bar.innerHTML = (saved ? '<button class="link" style="color:var(--text2)" data-a="ordreset">Ordem padrão</button>' : '') + '<button class="link" data-a="collall" data-v="1">Recolher tudo</button><button class="link" data-a="collall" data-v="0">Expandir tudo</button>';
     c.prepend(bar);
   }
   for (const card of cards) {
-    const first = card.firstElementChild; if (!first || card.children.length < 2) continue;
+    const first = card.firstElementChild;
     const head = document.createElement('div'); head.className = 'chead';
     card.insertBefore(head, first); head.appendChild(first);
-    const k = cardKey(card); card.dataset.key = k;
+    const k = card.dataset.key;
+    if (cards.length > 1) { const h = document.createElement('span'); h.className = 'drag'; h.textContent = '⠿'; h.setAttribute('aria-label', 'Arrastar para mudar a ordem'); head.appendChild(h); dragSetup(h, card, c); }
     const btn = document.createElement('button'); btn.className = 'chev'; btn.dataset.a = 'collapse'; btn.setAttribute('aria-label', 'Recolher ou expandir');
     head.appendChild(btn);
     card.classList.toggle('collapsed', S.collapsed.includes(k));
   }
 }
-
-// ======================================================= PAINEL
+function dragSetup(h, card, c) {
+  let lastY = 0, ty = 0;
+  const items = () => [...c.querySelectorAll(':scope > .card[data-key]')].filter((x) => x.querySelector(':scope > .chead > .drag'));
+  const gap = (el) => el.getBoundingClientRect().height + parseFloat(getComputedStyle(el).marginBottom || 0);
+  h.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); h.setPointerCapture(e.pointerId); lastY = e.clientY; ty = 0; card.classList.add('dragging');
+  });
+  h.addEventListener('pointermove', (e) => {
+    if (!card.classList.contains('dragging')) return;
+    ty += e.clientY - lastY; lastY = e.clientY;
+    const list = items(), i = list.indexOf(card), next = list[i + 1], prev = list[i - 1];
+    if (next && ty > gap(next) / 2) { const g = gap(next); next.after(card); ty -= g; }
+    else if (prev && ty < -gap(prev) / 2) { const g = gap(prev); prev.before(card); ty += g; }
+    card.style.transform = `translateY(${ty}px)`;
+  });
+  const end = () => {
+    if (!card.classList.contains('dragging')) return;
+    card.classList.remove('dragging'); card.style.transform = '';
+    S.cardOrder[tab] = items().map((x) => x.dataset.key); save();
+  };
+  h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  h.addEventListener('click', (e) => e.stopPropagation());
+}
 function stepper(m) {
   const maxX = Math.max(0, m.workDays.length - 1);
   return `<h3>Bater a meta antes do fim do mês</h3><p class="sub">Quantos dias úteis antes do último dia útil você quer ter a meta batida.</p>
@@ -355,7 +388,7 @@ function indicatorDialog(existing) {
       save(); render();
     }],
   ]);
-  const paint = () => { $('#types', sh).innerHTML = Object.entries(TYPES).map(([k, l]) => `<div class="opt ${k === type ? 'sel' : ''}" data-t="${k}">${k === type ? '◉' : '○'}&nbsp; ${l}</div>`).join(''); };
+  const paint = () => { $('#types', sh).innerHTML = Object.entries(TYPES).filter(([k]) => k !== 'PERCENTUAL').map(([k, l]) => `<div class="opt ${k === type ? 'sel' : ''}" data-t="${k}">${k === type ? '◉' : '○'}&nbsp; ${l}</div>`).join(''); };
   paint();
   $('#types', sh).addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) { type = t.dataset.t; paint(); } });
   sh.querySelector('[data-x=pick]')?.addEventListener('click', () => { closeModal(); pickIcon(existing.id); });
@@ -405,7 +438,7 @@ function parseType(s) {
   const t = String(s ?? '').toLowerCase().trim(); if (!t) return null;
   if (t.startsWith('val') || t.includes('r$') || t.startsWith('moe') || t.startsWith('din')) return 'MOEDA';
   if (t.startsWith('qtd') || t.startsWith('quant') || t.startsWith('núm') || t.startsWith('num')) return 'NUMERO';
-  if (t.startsWith('perc') || t.includes('%')) return 'PERCENTUAL';
+  if (t.startsWith('perc') || t.includes('%')) return 'NUMERO';
   return null;
 }
 function parseMonth(v) {
@@ -438,7 +471,7 @@ function exportExcel() {
   for (const k of keys) for (const ind of S.indicators) { const g = S.months[k].goals[ind.id]; if (g != null) rows.push([k, ind.name, typeNames[ind.type], g]); }
   if (!keys.length) for (const ind of S.indicators) rows.push([ymKey(nowYm()), ind.name, typeNames[ind.type], null]);
   const inds = [['Indicador', 'Tipo'], ...S.indicators.map((i) => [i.name, typeNames[i.type]])];
-  const help = [['Como usar'], ['Na aba Metas, uma linha por mês e indicador.'], ['Mês: AAAA-MM (ex.: 2026-12) ou MM/AAAA (ex.: 12/2026).'], ['Tipo: Valor (R$), Quantidade ou Percentual (%).'], ['Indicador com nome novo é criado ao importar. Linhas com meta vazia são ignoradas.']];
+  const help = [['Como usar'], ['Na aba Metas, uma linha por mês e indicador.'], ['Mês: AAAA-MM (ex.: 2026-12) ou MM/AAAA (ex.: 12/2026).'], ['Tipo: Valor (R$) ou Quantidade.'], ['Indicador com nome novo é criado ao importar. Linhas com meta vazia são ignoradas.']];
   const t = today();
   shareOrDownload(XLSX.write([['Metas', rows], ['Indicadores', inds], ['Ajuda', help]], [12, 32, 18, 16]), `metas-${t.y}-${pad2(t.m)}-${pad2(t.d)}.xlsx`);
 }
@@ -520,7 +553,9 @@ function cores() {
     (S.companyLogo ? `<img data-a="logo" src="data:image/png;base64,${S.companyLogo}" alt="Logo" style="height:64px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line);cursor:pointer">`
       : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
-    <label class="f">Nome da empresa</label><input class="txt" id="compname" value="${esc(S.companyName)}" placeholder="Ex.: Minha Empresa Ltda"></div>`;
+    <label class="f">Nome da empresa</label><input class="txt" id="compname" value="${esc(S.companyName)}" placeholder="Ex.: Minha Empresa Ltda">
+    <div class="row" style="margin-top:12px"><span style="flex:1">Cor do nome</span><label class="swatch" style="background:${toCss(S.companyColor || fromCss(contrastOn(p.primary)))};position:relative;overflow:hidden"><input type="color" id="compcolor" value="${toCss(S.companyColor || fromCss(contrastOn(p.primary))).toLowerCase()}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;border:0"></label>${S.companyColor ? '<button class="btn o" data-a="compcolor0" style="margin-left:8px">Automática</button>' : ''}</div>
+    <div class="row" style="margin-top:10px"><span style="flex:1">Tamanho do nome</span><button class="btn o" data-a="compsize" data-v="-2">−</button><b style="min-width:40px;text-align:center">${S.companySize}</b><button class="btn o" data-a="compsize" data-v="2">+</button></div></div>`;
   h += '<div class="card"><h3>Cores do % da meta</h3><p class="sub">Cada faixa vale a partir do % indicado até a próxima faixa. Toque na bolinha para trocar a cor.</p><div id="bands">';
   [...S.bands].sort((a, b) => a.min - b.min).forEach((b) => {
     const i = S.bands.indexOf(b);
@@ -547,7 +582,8 @@ function paintPreview() {
 afterRender[4] = () => {
   paintPreview();
   const cn = $('#compname');
-  cn.addEventListener('input', () => { S.companyName = cn.value.trim(); save(); const t = $('#hdr .t'); if (t) t.textContent = (S.companyName || 'Minhas Metas') + ' · ' + TABS[tab][1]; });
+  cn.addEventListener('input', () => { S.companyName = cn.value.trim(); save(); const t = $('#hdr .t'); if (t) t.textContent = S.companyName || 'Minhas Metas'; });
+  $('#compcolor').addEventListener('change', (e) => { S.companyColor = fromCss(e.target.value); save(); render(); });
   document.querySelectorAll('[data-band-min]').forEach((inp) => inp.addEventListener('input', () => { const v = parseNumber(inp.value); if (v == null) return; S.bands[+inp.dataset.bandMin].min = v; save(); paintPreview(); }));
   document.querySelectorAll('[data-band-color]').forEach((inp) => inp.addEventListener('input', () => {
     S.bands[+inp.dataset.bandColor].color = fromCss(inp.value); inp.parentElement.style.background = inp.value; save(); paintPreview();
@@ -628,7 +664,7 @@ document.addEventListener('click', (e) => {
     }
     case 'x': setX(m().daysBefore + +v); break;
     case 'xset': setX(+v); break;
-    case 'sort': choose('Ordenar indicadores', SORTS.map((s) => s[1]), SORTS.findIndex((s) => s[0] === S.sortMode), (i) => { S.sortMode = SORTS[i][0]; save(); render(); }); break;
+    case 'sort': choose('Ordenar indicadores', SORTS.map((s) => s[1]), SORTS.findIndex((s) => s[0] === S.sortMode), (i) => { S.sortMode = SORTS[i][0]; delete S.cardOrder[tab]; save(); render(); }); break;
     case 'horder': choose('Ordenar meses', HIST_ORDERS, S.historyOrder, (i) => { S.historyOrder = i; save(); render(); }); break;
     case 'alldays': showAllDays = !showAllDays; render(); break;
     case 'day': dayDialog(+v); break;
@@ -646,6 +682,9 @@ document.addEventListener('click', (e) => {
     case 'add': indicatorDialog(null); break;
     case 'icon': pickIcon(v); break;
     case 'logo': pickLogo(); break;
+    case 'ordreset': delete S.cardOrder[tab]; save(); render(); break;
+    case 'compcolor0': S.companyColor = 0; save(); render(); break;
+    case 'compsize': S.companySize = Math.min(36, Math.max(10, S.companySize + +v)); save(); render(); break;
     case 'logorm': S.companyLogo = null; save(); render(); break;
     case 'del': {
       const ind = S.indicators.find((x) => x.id === v);
@@ -886,7 +925,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });

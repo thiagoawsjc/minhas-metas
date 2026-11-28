@@ -94,6 +94,8 @@ label.f{display:block;color:var(--text2);font-size:.85em;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:20px;z-index:20;font-size:.9em;max-width:90%}
 .chead{display:flex;align-items:flex-start;gap:6px}
 .chead>:first-child{flex:1;min-width:0}
+.drag{color:var(--text2);font-size:1.25em;padding:0 4px 0 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;line-height:1.1}
+.card.dragging{position:relative;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:.95;transition:none}
 .chev{background:none;border:0;color:var(--text2);font-size:1.1em;padding:0 2px 0 8px;cursor:pointer;line-height:1.4}
 .chev::before{content:"▾"}
 .card.collapsed .chev::before{content:"▸"}
