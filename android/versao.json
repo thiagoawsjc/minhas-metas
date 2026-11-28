@@ -1,6 +1,6 @@
 {
- "versionCode": 10,
- "versionName": "1.9",
+ "versionCode": 12,
+ "versionName": "1.10",
  "url": "https://thiagoawsjc.github.io/minhas-metas/android/MinhasMetas.apk",
- "notas": "Novidades: comissão por indicador (níveis de % da meta) e botão Compartilhar dashboard no Painel (retrato ou paisagem)."
+ "notas": "Novo modelo de comissão: % de comissão por níveis ou proporcional, somando entre indicadores. Aviso de nova versão ao sincronizar."
 }
