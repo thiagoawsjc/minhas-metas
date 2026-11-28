@@ -122,6 +122,7 @@ function load() {
   catch (e) { S = freshState(); }
 }
 function save() {
+  if (EDIT) { saveCompanySoon(); return; }
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { toast('Sem espaço para salvar. Remova algum ícone.'); }
   if (Cloud.loggedIn()) { Cloud.set({ dirty: true }); clearTimeout(pushT); pushT = setTimeout(pushNow, 3000); }
@@ -138,7 +139,8 @@ const hasAnyData = (m) => Object.values(m.goals).some((v) => v !== 0) || Object.
 let ym = nowYm();
 let tab = 0;
 let showAllDays = false;
-const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config']];
+const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config'], ['🏢', 'Empresa']];
+const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? [0, 1, 3, 4] : [0, 1, 2, 3, 4]);
 const result = (ind, m, mym = ym) => Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today());
 const bandColor = (pct) => toCss(Calc.bandFor(pct, S.bands)?.color ?? S.palette.primary);
 const iconSrc = (id) => S.icons[id] ? (S.icons[id].startsWith('data:') ? S.icons[id] : 'data:image/png;base64,' + S.icons[id]) : null;
@@ -173,16 +175,17 @@ function applyTheme() {
 }
 
 function render() {
+  if (!visibleTabs().includes(tab)) tab = visibleTabs()[0];
   applyTheme();
   const isNow = ymCmp(ym, nowYm()) === 0;
   const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:calc(30px*min(var(--fs),1.4));max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() ? '<button class="fbtn" data-a="logout" style="background:var(--on-primary);color:var(--primary)">Sair</button>' : ''}</div>` +
+  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--on-primary);color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
-  $('#nav').innerHTML = TABS.map(([i, l], k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${i}</span>${l}</button>`).join('');
+  $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('');
   const c = $('#content');
-  c.innerHTML = [painel, lancar, metas, historico, cores][tab]();
+  c.innerHTML = [painel, lancar, metas, historico, cores, empresaTab][tab]();
   setupCollapse(c);
   afterRender[tab]?.();
 }
@@ -262,16 +265,12 @@ function antecipacaoCard(m) {
 function painel() {
   const m = month(ym);
   let h = '';
-  if (!S.indicators.length) return h + '<div class="card"><h3>Nenhum indicador cadastrado.</h3><p class="sub">Cadastre seus indicadores na aba Metas.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>';
+  if (!S.indicators.length) return h + '<div class="card"><h3>Nenhum indicador cadastrado.</h3>' + (LOCKED() ? '<p class="sub">O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>' : '<p class="sub">Cadastre seus indicadores na aba Metas.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>');
   h += '<div class="btns" style="margin:0 0 10px"><button class="btn" style="width:100%" data-a="dash">📤 Compartilhar dashboard</button></div>';
   h += sortSelector();
   const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
-  const comms = list.map(([ind, r]) => [ind, Comm.compute(ind.levels || [], r.goal, r.done, ind.type)]).filter(([, c]) => c);
-  if (comms.length) {
-    h += `<div class="card"><h3>Minha comissão em ${monthName(ym)}</h3><p class="sub">Cada indicador tem a sua comissão.</p>`;
-    for (const [ind, c] of comms) h += row(esc(ind.name), c.nowText, { b: 1, c: c.level ? bandColor(1000) : toCss(S.palette.textSecondary) }) + `<p class="sub" style="margin:0 0 6px">máximo ${c.maxText} (com ${fmtIn(c.top.pct)}% da meta)</p>`;
-    h += '</div>';
-  }
+  const comms = list.map(([ind, r]) => [ind, Comm.compute(ind.levels || [], r.goal, r.done, ind.type), r]).filter(([, c]) => c);
+  if (comms.length) h += commissionSummary(comms);
   for (const [ind, r] of list) h += indicatorCard(ind, r, m);
   return h;
 }
@@ -389,6 +388,30 @@ const Comm = {
       maxText: Comm.fmt(Math.max(Comm.gain(top, goal * top.pct / 100, type), level === top ? current : 0), top) };
   },
 };
+// Quadro temático "Minha comissão": verde onde está comissionando, vermelho onde não, e o resumo em R$
+function commissionSummary(comms) {
+  const past = ymCmp(ym, nowYm()) < 0, GREEN = '#2E7D32', RED = '#C62828';
+  const money = comms.filter(([, c]) => c.top.unit !== 1);
+  const maxOf = (c) => parseNumber(c.maxText.replace(/[^\d,.-]/g, '')) || 0;
+  let can = 0, got = 0;
+  for (const [, c] of money) { can += maxOf(c); got += c.level && c.level.unit !== 1 ? c.current : 0; }
+  const lost = Math.max(0, can - got);
+  const tile = (icon, label, value, color) => `<div style="flex:1;min-width:0;border-radius:14px;padding:10px 8px;text-align:center;background:${color}1F;border:1.5px solid ${color}55">
+    <div style="font-size:1.5em;line-height:1.1">${icon}</div><div style="font-size:.78em;color:var(--text2);margin-top:2px">${label}</div><div class="b" style="color:${color};font-size:1.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${value}</div></div>`;
+  let h = `<div class="card"><h3>💰 Minha comissão em ${monthName(ym)}</h3>`;
+  if (money.length) h += `<div style="display:flex;gap:8px;margin:8px 0 12px">${tile('💰', 'Poderia ganhar', fMoney.format(can), toCss(S.palette.primary))}${tile('💵', 'Ganhei', fMoney.format(got), GREEN)}${tile(past ? '❌' : '⏳', past ? 'Perdi' : 'Ainda falta', fMoney.format(lost), RED)}</div>`;
+  for (const [ind, c, r] of comms) {
+    const ok = !!c.level, col = ok ? GREEN : RED;
+    h += `<div style="padding:9px 10px;margin:6px 0;border-radius:12px;background:${col}14;border-left:5px solid ${col}"><div style="display:flex;align-items:center;gap:10px">
+      <div style="font-size:1.45em">${ok ? '💵' : '🚫'}</div>
+      <div style="flex:1;min-width:0"><div class="b" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ind.name)}</div>
+        <div class="sub" style="margin:0">${ok ? 'Comissionando: ' + esc(Comm.levelText(c.level, ind.type)) : `Ainda não comissiona (1º nível: ${fmtIn(Math.min(...ind.levels.map((l) => l.pct)))}% da meta)`}</div></div>
+      <div style="text-align:right"><div class="b" style="color:${col}">${c.nowText}</div><div class="sub" style="margin:0">de ${c.maxText}</div></div></div>
+      <div style="display:flex;gap:4px 10px;margin-top:6px;padding-top:6px;border-top:1px dashed ${col}55;font-size:.82em;color:var(--text2);flex-wrap:wrap"><span>🎯 Meta <b style="color:var(--text)">${fmtVal(r.goal, ind.type)}</b></span><span>📈 Realizado <b style="color:var(--text)">${fmtVal(r.done, ind.type)}</b></span>${r.missing > 0 ? `<span>${past ? '❌ Faltou' : '⏳ Falta'} <b style="color:${RED}">${fmtVal(r.missing, ind.type)}</b></span>` : `<span style="color:${GREEN};font-weight:700">✓ Meta batida</span>`}</div></div>`;
+  }
+  if (money.length && money.length < comms.length) h += '<p class="sub" style="margin-top:6px">O resumo soma só as comissões em reais. As comissões em % aparecem em cada indicador.</p>';
+  return h + '</div>';
+}
 function commissionBox(ind, r) {
   const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type); if (!c) return '';
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
@@ -442,7 +465,7 @@ function dayLine(ind, v, target) {
 
 function lancar() {
   const m = month(ym);
-  if (!S.indicators.length) return '<div class="card"><p>Cadastre indicadores na aba Metas para lançar o realizado.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>';
+  if (!S.indicators.length) return LOCKED() ? '<div class="card"><p>O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>' : '<div class="card"><p>Cadastre indicadores na aba Metas para lançar o realizado.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>';
   let h = `<div class="row" style="margin-bottom:10px"><span class="l">Toque num dia para lançar o realizado.</span><button class="btn o" data-a="alldays">${showAllDays ? 'Só dias úteis' : 'Todos os dias'}</button></div>`;
   const work = new Set(m.workDays); const t = today(); const isCur = ymCmp(ym, t) === 0;
   const days = []; for (let d = 1; d <= daysIn(ym); d++) if (showAllDays || work.has(d) || (m.actuals[d] && Object.keys(m.actuals[d]).length)) days.push(d);
@@ -698,7 +721,8 @@ function dayHistory(k) {
 // ======================================================= CORES
 function cores() {
   const p = S.palette;
-  let h = contaCard() + `<div class="card"><h3>Empresa</h3><p class="sub">O logo e o nome aparecem no topo do app.</p><div class="row" style="gap:12px;margin-top:8px">` +
+  if (LOCKED()) return contaCard() + `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><b>${Math.round(S.fontScale * 100)}%</b><button class="btn o" data-a="font" data-v="1">A+</button></div></div>` + `<div class="footer">Minhas Metas · versão web ${APP_VERSION}</div>`;
+  let h = (EDIT ? '' : contaCard() + masterCard()) + `<div class="card"><h3>Empresa</h3><p class="sub">O logo e o nome aparecem no topo do app.</p><div class="row" style="gap:12px;margin-top:8px">` +
     (S.companyLogo ? `<img data-a="logo" src="data:image/png;base64,${S.companyLogo}" alt="Logo" style="height:64px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line);cursor:pointer">`
       : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
@@ -720,7 +744,7 @@ function cores() {
     h += `<label class="row" style="padding:6px 0;cursor:pointer"><span style="flex:1">${l}</span><span class="sub" style="margin:0">${toCss(p[k])}</span><span class="swatch" style="background:${toCss(p[k])};width:32px;height:32px;position:relative;overflow:hidden"><input type="color" data-pal="${k}" value="${toCss(p[k]).toLowerCase()}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;border:0"></span></label>`;
   h += '</div>';
   h += `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><span class="val" style="font-size:1.4em;min-width:80px">${Math.round(S.fontScale * 100)}%</span><button class="btn o" data-a="font" data-v="1">A+</button><button class="btn g" data-a="font" data-v="0">Normal</button></div></div>`;
-  h += `<div class="card"><h3>Backup dos dados</h3><p class="sub">Os dados ficam só neste aparelho. Exporte para guardar uma cópia ou passar para outro aparelho. O backup é o mesmo do app Android: dá para levar os dados de um para o outro.</p>
+  if (!EDIT) h += `<div class="card"><h3>Backup dos dados</h3><p class="sub">Os dados ficam só neste aparelho. Exporte para guardar uma cópia ou passar para outro aparelho. O backup é o mesmo do app Android: dá para levar os dados de um para o outro.</p>
     <div class="btns"><button class="btn" data-a="bkout">Exportar</button><button class="btn o" data-a="bkcopy">Copiar texto</button><button class="btn o" data-a="bkin">Importar</button></div></div>`;
   return h + '<div class="footer">Minhas Metas · versão web 1.4</div>';
 }
@@ -731,6 +755,8 @@ function paintPreview() {
 afterRender[4] = () => {
   paintPreview();
   const cn = $('#compname');
+  if (isMaster() && !EDIT) masterCompanies();
+  if (!cn) return;
   cn.addEventListener('input', () => { S.companyName = cn.value.trim(); save(); const t = $('#hdr .t'); if (t) t.textContent = S.companyName || 'Minhas Metas'; });
   $('#compcolor').addEventListener('change', (e) => { S.companyColor = fromCss(e.target.value); save(); render(); });
   document.querySelectorAll('[data-band-min]').forEach((inp) => inp.addEventListener('input', () => { const v = parseNumber(inp.value); if (v == null) return; S.bands[+inp.dataset.bandMin].min = v; save(); paintPreview(); }));
@@ -926,6 +952,11 @@ const Cloud = {
     return { updatedAt: Number(doc.fields?.updatedAt?.integerValue || 0), data: o };
   },
   async push(state) {
+    if (!isMaster()) {
+      if (accMode() !== 'seller') return;
+      const stamp = await Company.saveSeller(Cloud.get().cid, myEmail(), sellerData(state));
+      Cloud.set({ lastSynced: stamp, lastSyncTime: stamp, dirty: false }); return;
+    }
     const tk = await Cloud.token();
     const images = {};
     for (const [id, b] of Object.entries(state.icons || {})) if (b) images['icon_' + id] = b.replace(/^data:[^,]*,/, '');
@@ -962,7 +993,8 @@ function syncedText() {
 }
 function setSync(s) { syncStatus = s; const el = $('#syncst'); if (el) el.textContent = s; }
 async function pushNow() {
-  if (!Cloud.loggedIn()) return null;
+  if (!Cloud.loggedIn() || EDIT) return null;
+  if (!isMaster() && accMode() !== 'seller') return null;
   clearTimeout(pushT);
   setSync('Enviando…');
   try { await Cloud.push(S); setSync(syncedText()); return null; }
@@ -974,10 +1006,19 @@ function applyRemote(r) {
   Cloud.set({ lastSynced: r.updatedAt, lastSyncTime: Date.now(), dirty: false });
 }
 async function syncFromCloud(force) {
-  if (!Cloud.loggedIn()) return;
+  if (!Cloud.loggedIn() || EDIT) return;
   checkUpdate();
   setSync('Verificando…');
   try {
+    if (!isMaster()) {
+      if (Cloud.get().dirty && accMode() === 'seller') { const er = await pushNow(); if (er) return; }
+      const mode = await resolveMode();
+      if (mode === 'waiting') { if (!onLogin) waitingScreen(); return; }
+      const r = await pullSeller();
+      if (!r) { waitingScreen(); return; }
+      if (!Cloud.get().dirty) { applyRemote(r); if (onLogin) leaveLogin(); else if (!document.querySelector('.overlay')) render(); }
+      setSync(syncedText()); return;
+    }
     const remote = await Cloud.remoteUpdatedAt();
     const c = Cloud.get();
     if (c.dirty || remote == null) { await pushNow(); return; }
@@ -1016,7 +1057,7 @@ function loginScreen() {
       <button class="btn o" style="width:100%;margin-top:8px" data-a="login" data-v="1">Criar conta</button>
       <button class="link" style="width:100%;margin-top:12px;font-weight:700" data-a="forgot">Esqueci minha senha</button>
     </form>
-    <button class="link" style="width:100%;margin-top:6px;text-decoration:underline;color:var(--text2)" data-a="offline">Usar sem conta (dados só neste aparelho)</button></div>`;
+</div>`;
 }
 function lmsg(t, err) { const m = $('#lmsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#D32F2F' : 'var(--text2)'; } }
 function lbusy(b) { document.querySelectorAll('#lform button').forEach((x) => { x.disabled = b; x.style.opacity = b ? 0.5 : 1; }); }
@@ -1029,6 +1070,15 @@ async function doLogin(create) {
   lbusy(true); lmsg(create ? 'Criando conta…' : 'Entrando…');
   try { create ? await Cloud.signUp(email, pass) : await Cloud.signIn(email, pass); }
   catch (e) { lbusy(false); return lmsg(friendly(e), true); }
+  if (!isMaster()) {
+    try {
+      const mode = await resolveMode();
+      if (mode === 'waiting') { lbusy(false); waitingScreen(); return; }
+      const r = await pullSeller(); if (!r) { lbusy(false); waitingScreen(); return; }
+      applyRemote(r); leaveLogin(); toast('Bem-vindo! Dados da sua empresa carregados.');
+    } catch (e) { lbusy(false); lmsg(friendly(e), true); }
+    return;
+  }
   let remote;
   try { remote = await Cloud.pull(); }
   catch (e) { leaveLogin(); toast('Entrou, mas não foi possível baixar os dados agora.'); return; }
@@ -1071,12 +1121,12 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!Cloud.loggedIn()) return;
-  if (document.visibilityState === 'hidden') { if (Cloud.get().dirty) pushNow(); }
+  if (document.visibilityState === 'hidden') { if (EDIT?.dirty) pushCompany(); else if (Cloud.get().dirty) pushNow(); }
   else syncFromCloud();
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.11';
+const APP_VERSION = '1.12';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1095,9 +1145,445 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 checkUpdate();
 
+// ======================================================= gestor (Master), empresas e vendedores
+// Firestore:
+//   companies/{cid}            { name, members: [e-mails dos vendedores], data: JSON da empresa, updatedAt }
+//   companies/{cid}/images/{logo|icon_ID}  { b64 }
+//   companies/{cid}/sellers/{email}        { data: JSON {months:{ym:{actuals}}, preferências}, updatedAt }
+// Só o Master edita a empresa. O vendedor lê a empresa dele e grava só o próprio realizado.
+const MASTER_EMAILS = ['thiagoawsjc@gmail.com'];
+const IA_KEY = 'minhas-metas-ia-chave';
+const IA_ENABLED = false; // leitura de imagens por IA: pronta, mas desligada até o Thiago pedir
+const myEmail = () => (Cloud.get().email || '').trim().toLowerCase();
+const isMaster = () => Cloud.loggedIn() && MASTER_EMAILS.includes(myEmail());
+const accMode = () => (isMaster() ? 'personal' : (Cloud.get().mode || 'waiting'));
+const LOCKED = () => !EDIT && Cloud.loggedIn() && accMode() === 'seller';
+let EDIT = null, SELF = null, editT = null, editStatus = '';
+const SELLER_PREFS = ['fontScale', 'sortMode', 'historyOrder', 'collapsed', 'cardOrder'];
+const docsRoot = () => `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents`;
+const fsStr = (d, k) => d?.fields?.[k]?.stringValue;
+const fsInt = (d, k) => Number(d?.fields?.[k]?.integerValue || 0);
+const fsArr = (d, k) => (d?.fields?.[k]?.arrayValue?.values || []).map((v) => v.stringValue).filter(Boolean);
+const encId = (s) => encodeURIComponent(s);
+
+const Company = {
+  url: (cid, sub = '') => `${docsRoot()}/companies/${encId(cid)}${sub}`,
+  async find(email) {
+    const tk = await Cloud.token();
+    const r = await Cloud.http('POST', `${docsRoot()}:runQuery`, { structuredQuery: { from: [{ collectionId: 'companies' }], where: { fieldFilter: { field: { fieldPath: 'members' }, op: 'ARRAY_CONTAINS', value: { stringValue: email } } }, limit: 1 } }, tk);
+    const d = (r || []).find((x) => x.document)?.document;
+    return d ? d.name.split('/').pop() : null;
+  },
+  async list() {
+    const tk = await Cloud.token(); const out = []; let pt = '';
+    do {
+      const r = await Cloud.http('GET', `${docsRoot()}/companies?pageSize=300&mask.fieldPaths=name&mask.fieldPaths=members` + (pt ? '&pageToken=' + pt : ''), null, tk);
+      for (const d of r.documents || []) out.push({ cid: d.name.split('/').pop(), name: fsStr(d, 'name') || '(sem nome)', members: fsArr(d, 'members') });
+      pt = r.nextPageToken || '';
+    } while (pt);
+    return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  },
+  async images(cid) {
+    const tk = await Cloud.token(); const res = { icons: {}, logo: null, hashes: {} }; let pt = '';
+    do {
+      const r = await Cloud.http('GET', Company.url(cid, '/images?pageSize=300') + (pt ? '&pageToken=' + pt : ''), null, tk);
+      for (const d of r.documents || []) {
+        const name = d.name.split('/').pop(), b64 = fsStr(d, 'b64'); if (!b64) continue;
+        res.hashes[name] = await sha(b64);
+        if (name === 'logo') res.logo = b64; else if (name.startsWith('icon_')) res.icons[name.slice(5)] = b64;
+      }
+      pt = r.nextPageToken || '';
+    } while (pt);
+    return res;
+  },
+  async get(cid) {
+    const tk = await Cloud.token();
+    const d = await Cloud.http('GET', Company.url(cid), null, tk);
+    return { raw: JSON.parse(fsStr(d, 'data') || '{}'), updatedAt: fsInt(d, 'updatedAt'), members: fsArr(d, 'members') };
+  },
+  async save(cid, raw, images, oldHashes) {
+    const tk = await Cloud.token();
+    const members = [...new Set((raw.sellers || []).map((s) => s.email.trim().toLowerCase()).filter((e) => e.includes('@')))];
+    const now = { ...(oldHashes || {}) };
+    if (images) for (const [name, b64] of Object.entries(images)) {
+      const h = await sha(b64); now[name] = h;
+      if (oldHashes[name] !== h) await Cloud.http('PATCH', Company.url(cid, '/images/' + name), { fields: { b64: { stringValue: b64 } } }, tk);
+    }
+    if (images) for (const name of Object.keys(oldHashes)) if (!images[name]) { delete now[name]; try { await Cloud.http('DELETE', Company.url(cid, '/images/' + name), null, tk); } catch (e) {} }
+    await Cloud.http('PATCH', Company.url(cid), { fields: {
+      name: { stringValue: raw.companyName || '' }, members: { arrayValue: { values: members.map((m) => ({ stringValue: m })) } },
+      data: { stringValue: JSON.stringify(raw) }, updatedAt: { integerValue: String(Date.now()) } } }, tk);
+    await Cloud.http('PATCH', `${docsRoot()}/directory/${encId(cid)}`, { fields: { name: { stringValue: raw.companyName || '' } } }, tk);
+    return now;
+  },
+  async remove(cid) {
+    const tk = await Cloud.token();
+    for (const sub of ['/images', '/sellers']) {
+      try { const r = await Cloud.http('GET', Company.url(cid, sub + '?pageSize=300&mask.fieldPaths=updatedAt'), null, tk); for (const d of r.documents || []) await Cloud.http('DELETE', `https://firestore.googleapis.com/v1/${d.name}`, null, tk); } catch (e) {}
+    }
+    await Cloud.http('DELETE', Company.url(cid), null, tk);
+    try { await Cloud.http('DELETE', `${docsRoot()}/directory/${encId(cid)}`, null, tk); } catch (e) {}
+  },
+  // Lista pública (para quem se cadastra escolher a empresa): só id e nome
+  async directory() {
+    const tk = await Cloud.token(); const r = await Cloud.http('GET', `${docsRoot()}/directory?pageSize=300`, null, tk);
+    return (r.documents || []).map((d) => ({ cid: d.name.split('/').pop(), name: fsStr(d, 'name') || '' })).filter((c) => c.name).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  },
+  // Pedidos de acesso: requests/{email} { cid, company, name, email, at }
+  async myRequest() {
+    const tk = await Cloud.token();
+    try { const d = await Cloud.http('GET', `${docsRoot()}/requests/${encId(myEmail())}`, null, tk); return { cid: fsStr(d, 'cid'), company: fsStr(d, 'company'), name: fsStr(d, 'name') }; }
+    catch (e) { if (e.code === 'NOT_FOUND') return null; throw e; }
+  },
+  async sendRequest(cid, company, name) {
+    const tk = await Cloud.token();
+    await Cloud.http('PATCH', `${docsRoot()}/requests/${encId(myEmail())}`, { fields: { cid: { stringValue: cid }, company: { stringValue: company }, name: { stringValue: name }, email: { stringValue: myEmail() }, at: { integerValue: String(Date.now()) } } }, tk);
+  },
+  async requests() {
+    const tk = await Cloud.token(); const r = await Cloud.http('GET', `${docsRoot()}/requests?pageSize=300`, null, tk);
+    return (r.documents || []).map((d) => ({ email: fsStr(d, 'email') || decodeURIComponent(d.name.split('/').pop()), cid: fsStr(d, 'cid'), company: fsStr(d, 'company'), name: fsStr(d, 'name') || '', at: fsInt(d, 'at') })).sort((a, b) => a.at - b.at);
+  },
+  async dropRequest(email) { const tk = await Cloud.token(); await Cloud.http('DELETE', `${docsRoot()}/requests/${encId(email)}`, null, tk); },
+  async approve(rq) {
+    const c = await Company.get(rq.cid);
+    const raw = c.raw; raw.sellers = raw.sellers || [];
+    if (!raw.sellers.some((x) => x.email === rq.email)) raw.sellers.push({ email: rq.email, name: rq.name });
+    await Company.save(rq.cid, raw, null, null);
+    await Company.dropRequest(rq.email);
+  },
+  async getSeller(cid, email) {
+    const tk = await Cloud.token();
+    try { const d = await Cloud.http('GET', Company.url(cid, '/sellers/' + encId(email)), null, tk); return { data: JSON.parse(fsStr(d, 'data') || '{}'), updatedAt: fsInt(d, 'updatedAt') }; }
+    catch (e) { if (e.code === 'NOT_FOUND') return { data: {}, updatedAt: 0 }; throw e; }
+  },
+  async saveSeller(cid, email, data) {
+    const tk = await Cloud.token(); const stamp = Date.now();
+    await Cloud.http('PATCH', Company.url(cid, '/sellers/' + encId(email)), { fields: { data: { stringValue: JSON.stringify(data) }, updatedAt: { integerValue: String(stamp) } } }, tk);
+    return stamp;
+  },
+};
+
+// Dados de uma empresa nova
+function freshCompany(name) {
+  const s = freshState(); delete s.icons; delete s.companyLogo;
+  return { ...s, companyName: name, sellers: [], sellerGoals: {} };
+}
+// Junta a empresa (config + metas) com o realizado do vendedor = estado que o app do vendedor usa
+function sellerState(raw, imgs, seller, email) {
+  const s = normalize({ ...raw, icons: imgs.icons, companyLogo: imgs.logo });
+  const sd = seller.data || {};
+  for (const k of SELLER_PREFS) if (sd[k] != null) s[k] = sd[k];
+  const keys = new Set([...Object.keys(s.months), ...Object.keys(sd.months || {}), ...Object.keys(raw.sellerGoals || {})]);
+  for (const k of keys) {
+    const [y, mo] = k.split('-').map(Number);
+    const m = s.months[k] || (s.months[k] = { workDays: Calc.suggestedWorkDays({ y, m: mo }), daysBefore: s.defaultDaysBefore, goals: {}, actuals: {} });
+    m.goals = { ...m.goals, ...(raw.sellerGoals?.[k]?.[email] || {}) };
+    m.actuals = JSON.parse(JSON.stringify(sd.months?.[k]?.actuals || {}));
+  }
+  return s;
+}
+function sellerData(state) {
+  const out = { months: {} };
+  for (const k of SELLER_PREFS) out[k] = state[k];
+  for (const [k, m] of Object.entries(state.months)) if (Object.keys(m.actuals || {}).length) out.months[k] = { actuals: m.actuals };
+  return out;
+}
+// Descobre o modo da conta: personal (Master), seller (vendedor de uma empresa) ou waiting (sem empresa)
+async function resolveMode() {
+  if (isMaster()) { Cloud.set({ mode: 'personal', cid: null }); return 'personal'; }
+  const cid = await Company.find(myEmail());
+  Cloud.set({ mode: cid ? 'seller' : 'waiting', cid });
+  return cid ? 'seller' : 'waiting';
+}
+async function pullSeller() {
+  const cid = Cloud.get().cid, email = myEmail();
+  const [c, imgs, seller] = await Promise.all([Company.get(cid), Company.images(cid), Company.getSeller(cid, email)]);
+  if (!c.members.includes(email)) { Cloud.set({ mode: 'waiting', cid: null }); return null; }
+  return { updatedAt: Math.max(c.updatedAt, seller.updatedAt), data: sellerState(c.raw, imgs, seller, email) };
+}
+function waitingScreen() {
+  onLogin = true; closeModal();
+  S = freshState(); applyTheme();
+  document.body.classList.add('login');
+  $('#content').innerHTML = `<div class="loginbox"><div style="height:40px"></div><h1 style="text-align:center;color:var(--primary);margin:6px 0">Minhas Metas</h1>
+    <div class="card"><h3>Escolha a sua empresa</h3><p>Você entrou como <b>${esc(myEmail())}</b>. Para usar o app, peça acesso à empresa em que você trabalha.</p>
+    <div id="wbody"><p class="sub">Carregando empresas…</p></div><p class="sub" id="lmsg" style="min-height:1.2em"></p>
+    <button class="btn o" style="width:100%;margin-top:8px" data-a="waitcheck">Verificar de novo</button><button class="btn g" style="width:100%;margin-top:8px" data-a="waitout">Sair</button></div></div>`;
+  paintWaiting();
+}
+async function paintWaiting(change) {
+  const box = $('#wbody'); if (!box) return;
+  try {
+    const [rq, dir] = await Promise.all([Company.myRequest(), Company.directory()]);
+    if (rq && !change) {
+      box.innerHTML = `<div class="goalbox" style="margin:8px 0"><div class="b">⏳ Pedido enviado</div><p style="margin:4px 0">Empresa: <b>${esc(rq.company)}</b></p><p class="sub" style="margin:0">Aguarde o gestor aprovar. Depois toque em "Verificar de novo".</p></div>
+        <button class="link" data-a="wchange">Escolher outra empresa</button>`;
+      return;
+    }
+    if (!dir.length) { box.innerHTML = '<p class="sub">Nenhuma empresa disponível ainda. Fale com o gestor do app.</p>'; return; }
+    box.innerHTML = `<label class="f">Seu nome</label><input class="txt" id="wname" value="${esc(rq?.name || '')}" placeholder="Como o gestor te conhece">
+      <label class="f">Empresa</label><select class="txt" id="wcomp"><option value="">— escolha —</option>${dir.map((c) => `<option value="${esc(c.cid)}" ${rq?.cid === c.cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <button class="btn" style="width:100%;margin-top:12px" data-a="wsend">Pedir acesso</button>`;
+  } catch (e) { box.innerHTML = `<p class="sub" style="color:#D32F2F">${esc(friendly(e))}</p>`; }
+}
+async function sendWaitRequest() {
+  const name = $('#wname').value.trim(), sel = $('#wcomp');
+  if (!name) { lmsg('Digite o seu nome.', true); $('#wname').focus(); return; }
+  if (!sel.value) { lmsg('Escolha a empresa.', true); return; }
+  lmsg('Enviando pedido…');
+  try { await Company.sendRequest(sel.value, sel.options[sel.selectedIndex].text, name); lmsg(''); paintWaiting(); }
+  catch (e) { lmsg(friendly(e), true); }
+}
+async function waitCheck() {
+  lmsg('Verificando…');
+  try {
+    const mode = await resolveMode();
+    if (mode === 'waiting') return lmsg('Ainda não cadastrado. Fale com o gestor.', true);
+    const r = mode === 'seller' ? await pullSeller() : await Cloud.pull();
+    if (r) applyRemote(r);
+    leaveLogin(); toast(mode === 'seller' ? 'Acesso liberado!' : 'Bem-vindo!');
+  } catch (e) { lmsg(friendly(e), true); }
+}
+
+// ---------------------------------------------------------------- Master: editar uma empresa
+async function masterRequests() {
+  const box = $('#mreq'); if (!box) return;
+  try {
+    const list = await Company.requests();
+    MREQ = list;
+    box.innerHTML = list.length ? `<div class="goalbox" style="margin:6px 0 12px"><div class="b">🔔 Pedidos de acesso (${list.length})</div>` + list.map((r, i) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="b">${esc(r.name || r.email)}</div><div class="sub" style="margin:0">${esc(r.email)} · quer entrar em <b>${esc(r.company)}</b></div>
+      <div class="btns" style="margin-top:6px"><button class="btn" data-a="rqok" data-v="${i}">Aprovar</button><button class="btn r" data-a="rqno" data-v="${i}">Recusar</button></div></div>`).join('') + '</div>' : '';
+  } catch (e) { box.innerHTML = `<p class="sub" style="color:#D32F2F">Pedidos: ${esc(friendly(e))}</p>`; }
+}
+let MREQ = [];
+async function masterCompanies() {
+  masterRequests();
+  const box = $('#mlist'); if (!box) return;
+  box.innerHTML = '<p class="sub">Carregando empresas…</p>';
+  try {
+    const list = await Company.list();
+    box.innerHTML = list.length ? list.map((c) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="b">${esc(c.name)}</div><div class="sub" style="margin:0">${c.members.length} vendedor(es)</div></div><button class="btn" data-a="medit" data-v="${esc(c.cid)}">Abrir</button></div>`).join('')
+      : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>';
+  } catch (e) { box.innerHTML = `<p class="sub" style="color:#D32F2F">Não foi possível carregar: ${esc(friendly(e))}</p>`; }
+}
+function masterCard() {
+  if (!isMaster() || EDIT) return '';
+  return `<div class="card"><h3>👑 Painel Master</h3><p class="sub">Só você vê este quadro. Cadastre empresas e, em cada uma, os vendedores, indicadores, metas, comissões, logotipo e cores. Os vendedores só lançam e acompanham.</p>
+    <div id="mreq"></div><div id="mlist"></div><div class="btns" style="margin-top:10px"><button class="btn" data-a="mnew">+ Nova empresa</button></div></div>`;
+}
+async function openCompany(cid) {
+  toast('Abrindo empresa…');
+  try {
+    const [c, imgs] = await Promise.all([Company.get(cid), Company.images(cid)]);
+    SELF = S;
+    S = normalize({ ...c.raw, icons: imgs.icons, companyLogo: imgs.logo });
+    EDIT = { cid, sellers: (c.raw.sellers || []).map((x) => ({ email: x.email, name: x.name || '' })), sellerGoals: c.raw.sellerGoals || {}, hashes: imgs.hashes, read: null };
+    editStatus = 'Tudo salvo'; tab = 5; render(); $('#main').scrollTop = 0;
+  } catch (e) { toast('Não foi possível abrir: ' + friendly(e)); }
+}
+function companyRaw() {
+  const raw = JSON.parse(JSON.stringify(S)); delete raw.icons; delete raw.companyLogo;
+  raw.sellers = EDIT.sellers; raw.sellerGoals = EDIT.sellerGoals; return raw;
+}
+function setEditStatus(t) { editStatus = t; const el = $('#estatus'); if (el) el.textContent = t; }
+async function pushCompany() {
+  if (!EDIT) return null;
+  clearTimeout(editT); setEditStatus('Salvando…');
+  const images = {}; for (const [id, b] of Object.entries(S.icons || {})) if (b) images['icon_' + id] = b.replace(/^data:[^,]*,/, '');
+  if (S.companyLogo) images.logo = S.companyLogo;
+  try { EDIT.hashes = await Company.save(EDIT.cid, companyRaw(), images, EDIT.hashes); EDIT.dirty = false; setEditStatus('Tudo salvo'); return null; }
+  catch (e) { setEditStatus('Não salvou: ' + friendly(e)); return e; }
+}
+function saveCompanySoon() { if (!EDIT) return; EDIT.dirty = true; setEditStatus('Alterações pendentes…'); clearTimeout(editT); editT = setTimeout(pushCompany, 1500); }
+async function closeCompany() {
+  if (EDIT.dirty) { const err = await pushCompany(); if (err) { modal('Não foi possível salvar', `<p>${esc(friendly(err))}</p>`, [['Tentar de novo', '', () => { closeCompany(); }], ['Sair sem salvar', 'r', () => { EDIT.dirty = false; closeCompany(); }]]); return; } }
+  S = SELF; SELF = null; EDIT = null; tab = 4; render(); $('#main').scrollTop = 0;
+}
+function newCompany() {
+  const sh = modal('Nova empresa', '<label class="f">Nome da empresa</label><input class="txt" id="ncname" placeholder="Ex.: Loja Centro">', [['Cancelar', 'o', null], ['Criar', '', (sh) => {
+    const n = $('#ncname', sh).value.trim(); if (!n) { $('#ncname', sh).focus(); return false; }
+    const cid = 'c' + Date.now().toString(36);
+    Company.save(cid, freshCompany(n), {}, {}).then(() => openCompany(cid)).catch((e) => toast('Não foi possível criar: ' + friendly(e)));
+  }]]);
+  setTimeout(() => $('#ncname', sh)?.focus(), 50);
+}
+
+// Aba "Empresa" (só no modo de edição do Master)
+function empresaTab() {
+  const k = ymKey(ym), m = month(ym);
+  let h = `<div class="card" style="border:2px solid var(--primary)"><h3>🏢 ${esc(S.companyName || 'Empresa')}</h3><p class="sub" id="estatus" style="margin:0 0 8px">${esc(editStatus)}</p>
+    <p class="sub">Você está editando esta empresa. As abas Metas e Config agora mudam a empresa (indicadores, comissões, metas padrão, logo e cores) e valem para todos os vendedores dela.</p>
+    <div class="btns"><button class="btn" data-a="mclose">← Voltar ao Painel Master</button><button class="btn r" data-a="mdel">Excluir empresa</button></div></div>`;
+  h += `<div class="card"><h3>Vendedores</h3><p class="sub">Quem entrar no app com um destes e-mails vê esta empresa e só pode lançar vendas.</p>`;
+  h += EDIT.sellers.map((s, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="b">${esc(s.name || s.email)}</div><div class="sub" style="margin:0">${esc(s.email)}</div></div><button class="link r" data-a="srm" data-v="${i}" style="font-size:1.2em">✕</button></div>`).join('') || '<p class="sub">Nenhum vendedor ainda.</p>';
+  h += `<label class="f" style="margin-top:10px">Nome</label><input class="txt" id="sname" placeholder="Ex.: Ana"><label class="f">E-mail</label><input class="txt" id="semail" type="email" inputmode="email" autocapitalize="off" placeholder="ana@email.com">
+    <div class="btns" style="margin-top:8px"><button class="btn" data-a="sadd">+ Adicionar vendedor</button></div></div>`;
+  h += `<div class="card"><h3>Metas por vendedor em ${monthName(ym)}</h3><p class="sub">Em branco, o vendedor usa a meta padrão da aba Metas (mostrada em cinza).</p>`;
+  if (!EDIT.sellers.length || !S.indicators.length) h += '<p class="sub">Cadastre vendedores e indicadores primeiro.</p>';
+  for (const s of EDIT.sellers) {
+    h += `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="b">${esc(s.name || s.email)}</div>`;
+    for (const ind of S.indicators) {
+      const v = EDIT.sellerGoals[k]?.[s.email]?.[ind.id], def = m.goals[ind.id];
+      h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${esc(ind.name)}</span><input class="num" inputmode="decimal" style="max-width:150px" data-sg="${esc(s.email)}" data-ind="${ind.id}" value="${esc(fmtIn(v))}" placeholder="${esc(def != null ? fmtIn(def) : '—')}"></div>`;
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  if (IA_ENABLED) h += iaCard();
+  return h + '<div class="footer">Painel Master · Minhas Metas</div>';
+}
+afterRender[5] = () => {
+  document.querySelectorAll('[data-sg]').forEach((inp) => inp.addEventListener('input', () => {
+    const k = ymKey(ym), e = inp.dataset.sg, id = inp.dataset.ind, v = parseNumber(inp.value);
+    const g = ((EDIT.sellerGoals[k] ||= {})[e] ||= {});
+    if (v == null) delete g[id]; else g[id] = v;
+    saveCompanySoon();
+  }));
+  const kk = $('#iakey'); if (kk) kk.addEventListener('change', () => { try { localStorage.setItem(IA_KEY, kk.value.trim()); } catch (e) {} toast('Chave guardada neste navegador'); });
+};
+function addSeller() {
+  const name = $('#sname').value.trim(), email = $('#semail').value.trim().toLowerCase();
+  if (!email.includes('@') || email.includes('/') || email.includes(' ')) { toast('Digite um e-mail válido'); $('#semail').focus(); return; }
+  if (EDIT.sellers.some((s) => s.email === email)) { toast('Esse e-mail já está na lista'); return; }
+  if (MASTER_EMAILS.includes(email)) { toast('Esse é o e-mail do gestor'); return; }
+  EDIT.sellers.push({ email, name }); saveCompanySoon(); render();
+  Company.dropRequest(email).catch(() => {});
+}
+
+// ---------------------------------------------------------------- leitura de imagem por IA (API da Claude)
+function iaCard() {
+  let key = ''; try { key = localStorage.getItem(IA_KEY) || ''; } catch (e) {}
+  let h = `<div class="card"><h3>📷 Ler imagem de metas com IA</h3><p class="sub">Envie a foto ou print da planilha com vendedor, indicador, meta e realizado. A IA lê, você confere e só depois os dados entram em ${monthName(ym)}.</p>
+    <label class="f">Chave da API da Claude</label><input class="txt" id="iakey" type="password" autocomplete="off" value="${esc(key)}" placeholder="sk-ant-...">
+    <p class="sub">A chave fica guardada só neste navegador. Crie em console.anthropic.com (precisa de crédito; cada imagem custa centavos).</p>
+    <div class="btns"><button class="btn" data-a="iapick">Escolher imagem</button></div>`;
+  const rd = EDIT.read;
+  if (rd?.busy) h += '<p class="sub" style="margin-top:10px">⏳ Lendo a imagem…</p>';
+  if (rd?.error) h += `<p class="sub" style="margin-top:10px;color:#D32F2F">${esc(rd.error)}</p>`;
+  if (rd?.rows) {
+    const sOpt = (sel) => '<option value="">— ignorar —</option>' + EDIT.sellers.map((s) => `<option value="${esc(s.email)}" ${s.email === sel ? 'selected' : ''}>${esc(s.name || s.email)}</option>`).join('');
+    const iOpt = (sel) => '<option value="">— ignorar —</option>' + S.indicators.map((i) => `<option value="${i.id}" ${i.id === sel ? 'selected' : ''}>${esc(i.name)}</option>`).join('');
+    h += `<p class="b" style="margin-top:12px">Confira antes de lançar (${rd.rows.length} linha(s))</p>`;
+    rd.rows.forEach((r, i) => {
+      h += `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="sub" style="margin:0">Na imagem: ${esc(r.vendedor)} · ${esc(r.indicador)}</div>
+        <div class="row" style="gap:6px;margin-top:4px"><select class="txt" data-ir="${i}" data-k="email" style="flex:1;min-width:0">${sOpt(r.email)}</select><select class="txt" data-ir="${i}" data-k="ind" style="flex:1;min-width:0">${iOpt(r.ind)}</select></div>
+        <div class="row" style="gap:6px;margin-top:4px"><span class="sub" style="margin:0">Meta</span><input class="num" inputmode="decimal" data-ir="${i}" data-k="meta" value="${esc(fmtIn(r.meta))}" style="flex:1;min-width:0"><span class="sub" style="margin:0">Realizado</span><input class="num" inputmode="decimal" data-ir="${i}" data-k="realizado" value="${esc(fmtIn(r.realizado))}" style="flex:1;min-width:0"></div></div>`;
+    });
+    h += `<div class="btns" style="margin-top:10px"><button class="btn" data-a="iaapply">Lançar em ${monthName(ym)}</button><button class="btn o" data-a="iaclear">Descartar</button></div>`;
+  }
+  return h + '</div>';
+}
+function imageToJpeg(file, maxSide = 2000) {
+  return new Promise((ok, err) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const f = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * f); cv.height = Math.round(img.naturalHeight * f);
+      const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', 0.9).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); err(new Error('Imagem inválida')); };
+    img.src = url;
+  });
+}
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9@.]+/g, ' ').trim();
+function bestMatch(text, list, keys) {
+  const t = norm(text); if (!t) return null;
+  let best = null, score = 0;
+  for (const it of list) for (const k of keys) {
+    const v = norm(it[k]); if (!v) continue;
+    let sc = v === t ? 3 : (v.includes(t) || t.includes(v)) ? 2 : (v.split(' ')[0] === t.split(' ')[0] ? 1 : 0);
+    if (sc > score) { score = sc; best = it; }
+  }
+  return best;
+}
+async function iaRead(file) {
+  const key = ($('#iakey')?.value || '').trim();
+  if (!key) { toast('Cole a chave da API da Claude primeiro'); $('#iakey')?.focus(); return; }
+  try { localStorage.setItem(IA_KEY, key); } catch (e) {}
+  EDIT.read = { busy: true }; render();
+  try {
+    const b64 = await imageToJpeg(file);
+    const nullableNumber = { anyOf: [{ type: 'number' }, { type: 'null' }] };
+    const schema = { type: 'object', additionalProperties: false, required: ['linhas'], properties: { linhas: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['vendedor', 'indicador', 'meta', 'realizado'],
+      properties: { vendedor: { type: 'string' }, indicador: { type: 'string' }, meta: nullableNumber, realizado: nullableNumber } } } } };
+    const prompt = `A imagem mostra metas de vendas. Extraia uma linha para cada combinação de vendedor e indicador, com a meta e o realizado.
+Use os números como valores puros (ex.: "R$ 1.234,56" vira 1234.56; "85%" vira 85). Se não houver meta ou realizado para a linha, use null.
+Vendedores cadastrados (use o nome mais parecido quando reconhecer): ${EDIT.sellers.map((s) => s.name || s.email).join(', ') || 'nenhum'}.
+Indicadores cadastrados (use o nome mais parecido quando reconhecer): ${S.indicators.map((i) => i.name).join(', ') || 'nenhum'}.`;
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+      body: JSON.stringify({ model: 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default', output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: prompt }] }] }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const t = j.error?.type || '';
+      throw new Error(r.status === 401 ? 'Chave da API inválida.' : t === 'billing_error' || /credit/i.test(j.error?.message || '') ? 'A conta da API está sem crédito.' : r.status === 429 ? 'Muitas leituras seguidas. Espere um pouco e tente de novo.' : 'A IA não conseguiu ler: ' + (j.error?.message || 'HTTP ' + r.status));
+    }
+    if (j.stop_reason === 'refusal') throw new Error('A IA recusou ler esta imagem.');
+    const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    const rows = (JSON.parse(text).linhas || []).map((x) => ({ ...x, email: bestMatch(x.vendedor, EDIT.sellers, ['name', 'email'])?.email || '', ind: bestMatch(x.indicador, S.indicators, ['name'])?.id || '' }));
+    EDIT.read = rows.length ? { rows } : { error: 'Não encontrei metas nesta imagem.' };
+  } catch (e) { EDIT.read = { error: e.message === 'Failed to fetch' ? 'Sem conexão com a API da Claude.' : e.message }; }
+  render();
+}
+async function iaApply() {
+  const rows = (EDIT.read?.rows || []).filter((r) => r.email && r.ind);
+  if (!rows.length) { toast('Escolha o vendedor e o indicador de pelo menos uma linha'); return; }
+  const k = ymKey(ym), now = nowYm();
+  const day = ymCmp(ym, now) === 0 ? today().d : ymCmp(ym, now) < 0 ? new Date(ym.y, ym.m, 0).getDate() : 1;
+  toast('Lançando…');
+  try {
+    for (const r of rows) if (r.meta != null) ((EDIT.sellerGoals[k] ||= {})[r.email] ||= {})[r.ind] = r.meta;
+    const bySeller = {};
+    for (const r of rows) if (r.realizado != null) (bySeller[r.email] ||= []).push(r);
+    for (const [email, list] of Object.entries(bySeller)) {
+      const sd = (await Company.getSeller(EDIT.cid, email)).data;
+      const mm = ((sd.months ||= {})[k] ||= {}); const act = (mm.actuals ||= {});
+      for (const r of list) {
+        let sum = 0; for (const dm of Object.values(act)) sum += Number(dm[r.ind] || 0);
+        const diff = r.realizado - sum;
+        if (Math.abs(diff) > 1e-9) { const d = (act[day] ||= {}); d[r.ind] = Math.round(((d[r.ind] || 0) + diff) * 100) / 100; }
+      }
+      await Company.saveSeller(EDIT.cid, email, sd);
+    }
+    const err = await pushCompany(); if (err) throw err;
+    EDIT.read = null; render(); toast(`Pronto! ${rows.length} linha(s) lançadas em ${monthName(ym)}`);
+  } catch (e) { toast('Erro ao lançar: ' + (e.code ? friendly(e) : e.message)); }
+}
+document.addEventListener('change', (e) => {
+  const t = e.target.closest('[data-ir]'); if (!t || !EDIT?.read?.rows) return;
+  const r = EDIT.read.rows[+t.dataset.ir], k = t.dataset.k;
+  r[k] = (k === 'meta' || k === 'realizado') ? parseNumber(t.value) : t.value;
+});
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v;
+  if (a === 'waitcheck') waitCheck();
+  else if (a === 'wsend') sendWaitRequest();
+  else if (a === 'wchange') paintWaiting(true);
+  else if (a === 'rqok') { const r = MREQ[+v]; toast('Aprovando…'); Company.approve(r).then(() => { toast(`${r.name || r.email} agora é vendedor(a) de ${r.company}`); masterCompanies(); }).catch((er) => toast('Erro: ' + friendly(er))); }
+  else if (a === 'rqno') { const r = MREQ[+v]; modal('Recusar pedido', `<p>Recusar o pedido de ${esc(r.name || r.email)} para ${esc(r.company)}?</p>`, [['Cancelar', 'o', null], ['Recusar', 'r', () => { Company.dropRequest(r.email).then(masterCompanies).catch((er) => toast('Erro: ' + friendly(er))); }]]); }
+  else if (a === 'waitout') { const email = Cloud.get().email; Cloud.clear(); Cloud.set({ email }); localStorage.removeItem(KEY); S = freshState(); loginScreen(); }
+  else if (a === 'mnew') newCompany();
+  else if (a === 'medit') openCompany(v);
+  else if (a === 'mclose') closeCompany();
+  else if (a === 'mdel') modal('Excluir empresa', `<p>Excluir <b>${esc(S.companyName)}</b>? Os vendedores perdem o acesso e o realizado deles nesta empresa é apagado. Não dá para desfazer.</p>`, [['Cancelar', 'o', null], ['Excluir', 'r', () => {
+    const cid = EDIT.cid; EDIT.dirty = false; Company.remove(cid).then(() => { S = SELF; SELF = null; EDIT = null; tab = 4; render(); toast('Empresa excluída'); }).catch((er) => toast('Erro: ' + friendly(er)));
+  }]]);
+  else if (a === 'sadd') addSeller();
+  else if (a === 'srm') { const s = EDIT.sellers[+v]; modal('Remover vendedor', `<p>Remover ${esc(s.name || s.email)}? Ele perde o acesso a esta empresa.</p>`, [['Cancelar', 'o', null], ['Remover', 'r', () => { EDIT.sellers.splice(+v, 1); saveCompanySoon(); render(); }]]); }
+  else if (a === 'iapick') pickFile('image/*', iaRead);
+  else if (a === 'iaapply') iaApply();
+  else if (a === 'iaclear') { EDIT.read = null; render(); }
+});
+
 // ======================================================= início
 load();
-if (!Cloud.loggedIn() && !Cloud.get().offline) loginScreen();
+if (!Cloud.loggedIn()) loginScreen();
+else if (accMode() === 'waiting') { waitingScreen(); waitCheck(); }
 else { render(); syncFromCloud(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
