@@ -211,8 +211,8 @@ function stepper(m) {
   <div class="chips">${[0, 2, 3, 4, 5].map((x) => `<button class="btn ${m.daysBefore === Math.min(x, maxX) && m.daysBefore === x ? '' : 'o'}" data-a="xset" data-v="${x}">${x === 0 ? 'No último dia' : x}</button>`).join('')}</div>`;
 }
 
-function painel() {
-  const m = month(ym); const w = [...m.workDays].sort((a, b) => a - b);
+function antecipacaoCard(m) {
+  const w = [...m.workDays].sort((a, b) => a - b);
   let h = '<div class="card">' + stepper(m) + '<div style="height:10px"></div>';
   if (!w.length) h += '<div class="b" style="color:#D32F2F">Nenhum dia útil marcado neste mês. Marque na aba Metas.</div>';
   else {
@@ -221,6 +221,12 @@ function painel() {
     if (S.indicators[0]) h += row('Dias úteis restantes até lá', result(S.indicators[0], m).remainingDays, { b: 1, c: 'var(--primary)' });
   }
   h += '</div>';
+  return h;
+}
+
+function painel() {
+  const m = month(ym);
+  let h = '';
   if (!S.indicators.length) return h + '<div class="card"><h3>Nenhum indicador cadastrado.</h3><p class="sub">Cadastre seus indicadores na aba Metas.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>';
   h += sortSelector();
   for (const [ind, r] of sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode)) h += indicatorCard(ind, r, m);
@@ -317,7 +323,7 @@ function metas() {
     ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((x) => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat(off);
   for (let d = 1; d <= daysIn(ym); d++) h += `<div class="d ${sel.has(d) ? 'on' : ''}" data-a="wd" data-v="${d}">${d}</div>`;
   h += `</div><p class="b" style="color:var(--primary)" id="wdcount">${sel.size} dias úteis selecionados</p><div class="btns"><button class="btn o" data-a="wdsuggest">Sugerir seg–sex</button><button class="btn g" data-a="wdclear">Desmarcar todos</button></div></div>`;
-  h += '<div class="card">' + stepper(m) + '</div>';
+  h += antecipacaoCard(m);
   // indicadores
   h += '<div class="card"><h3>Indicadores</h3><p class="sub">Valem para todos os meses. Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>';
   S.indicators.forEach((ind, i) => {
@@ -531,7 +537,7 @@ function cores() {
   h += `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><span class="val" style="font-size:1.4em;min-width:80px">${Math.round(S.fontScale * 100)}%</span><button class="btn o" data-a="font" data-v="1">A+</button><button class="btn g" data-a="font" data-v="0">Normal</button></div></div>`;
   h += `<div class="card"><h3>Backup dos dados</h3><p class="sub">Os dados ficam só neste aparelho. Exporte para guardar uma cópia ou passar para outro aparelho. O backup é o mesmo do app Android: dá para levar os dados de um para o outro.</p>
     <div class="btns"><button class="btn" data-a="bkout">Exportar</button><button class="btn o" data-a="bkcopy">Copiar texto</button><button class="btn o" data-a="bkin">Importar</button></div></div>`;
-  return h + '<div class="footer">Minhas Metas · versão web 1.3</div>';
+  return h + '<div class="footer">Minhas Metas · versão web 1.4</div>';
 }
 function paintPreview() {
   const el = $('#preview'); if (!el) return;
