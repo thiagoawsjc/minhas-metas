@@ -95,6 +95,11 @@ const XLSX = (() => {
   const parseXml = (s) => new DOMParser().parseFromString(s, 'application/xml');
   const byLocal = (doc, name) => Array.from(doc.getElementsByTagName('*')).filter((e) => e.localName === name);
 
+  async function sheetNames(buf) {
+    const files = await unzip(buf);
+    if (!files['xl/workbook.xml']) return [];
+    return byLocal(parseXml(files['xl/workbook.xml']), 'sheet').map((s) => s.getAttribute('name') || '');
+  }
   async function read(buf, preferSheet) {
     const files = await unzip(buf);
     if (!files['xl/workbook.xml']) throw new Error('Arquivo não é uma planilha .xlsx');
@@ -126,5 +131,5 @@ const XLSX = (() => {
     return rows;
   }
 
-  return { write, read };
+  return { write, read, sheetNames };
 })();

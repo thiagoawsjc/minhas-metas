@@ -139,8 +139,8 @@ const hasAnyData = (m) => Object.values(m.goals).some((v) => v !== 0) || Object.
 let ym = nowYm();
 let tab = 0;
 let showAllDays = false;
-const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config'], ['🏢', 'Empresa']];
-const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? [0, 1, 3, 4] : [0, 1, 2, 3, 4]);
+const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config'], ['🏢', 'Empresa'], ['💰', 'Comissão']];
+const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? [0, 1, 6, 3, 4] : [0, 1, 2, 3, 4]);
 const result = (ind, m, mym = ym) => Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today());
 const bandColor = (pct) => toCss(Calc.bandFor(pct, S.bands)?.color ?? S.palette.primary);
 const iconSrc = (id) => S.icons[id] ? (S.icons[id].startsWith('data:') ? S.icons[id] : 'data:image/png;base64,' + S.icons[id]) : null;
@@ -185,7 +185,7 @@ function render() {
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('');
   const c = $('#content');
-  c.innerHTML = [painel, lancar, metas, historico, cores, empresaTab][tab]();
+  c.innerHTML = [painel, lancar, metas, historico, cores, empresaTab, comissaoTab][tab]();
   setupCollapse(c);
   afterRender[tab]?.();
 }
@@ -260,6 +260,24 @@ function antecipacaoCard(m) {
   }
   h += '</div>';
   return h;
+}
+
+/** Aba Comissão do vendedor: só leitura, com o resumo do mês e os níveis de cada indicador. */
+function comissaoTab() {
+  const m = month(ym);
+  if (!S.indicators.length) return '<div class="card"><h3>Nenhum indicador cadastrado.</h3><p class="sub">O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>';
+  const list = S.indicators.map((i) => [i, result(i, m)]);
+  const comms = list.map(([ind, r]) => [ind, Comm.compute(ind.levels || [], r.goal, r.done, ind.type), r]).filter(([, c]) => c);
+  let h = comms.length ? commissionSummary(comms) : '<div class="card"><h3>💰 Comissão</h3><p class="sub">O gestor ainda não cadastrou comissão para os seus indicadores.</p></div>';
+  h += '<div class="card"><h3>📋 Como eu ganho comissão</h3><p class="sub">Regras cadastradas pelo gestor. Cada indicador é separado e não soma com os outros.</p>';
+  for (const [ind, r] of list) {
+    const lv = [...(ind.levels || [])].sort((a, b) => a.pct - b.pct);
+    h += `<div style="padding:10px 0;border-top:1px solid var(--line, #0001)"><div class="row" style="gap:8px">${iconHtml(ind, 'lg', false)}<div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">🎯 Meta do mês: ${r.goal ? esc(fmtVal(r.goal, ind.type)) : '—'}</div></div></div>`;
+    if (!lv.length) h += '<div class="sub" style="margin:4px 0 0">Sem comissão</div>';
+    else h += lv.map((l, i) => { const ok = r.goal > 0 && r.done / r.goal * 100 >= l.pct; return `<div class="row" style="gap:8px;margin-top:4px;padding:6px 10px;border-radius:10px;background:${ok ? '#2e7d3218' : '#c6282812'}"><span>${ok ? '💵' : '🔒'}</span><span style="flex:1">${i + 1}º nível: ${esc(Comm.levelText(l, ind.type))}</span></div>`; }).join('');
+    h += '</div>';
+  }
+  return h + '</div>';
 }
 
 function painel() {
@@ -501,7 +519,7 @@ function dayDialog(d) {
 function metas() {
   const m = month(ym);
   let h = indicadoresCard(m);
-  h += `<div class="card"><h3>Importar/Exportar metas</h3><p class="sub">Exporte as metas de todos os meses para uma planilha .xlsx, edite no Excel e importe de volta. Colunas: Mês (AAAA-MM), Indicador, Tipo, Meta. Indicador com nome novo é criado na importação. A planilha é a mesma do app Android.</p>
+  h += `<div class="card"><h3>Importar/Exportar metas e comissão</h3><p class="sub">Exporte as metas de todos os meses para uma planilha .xlsx, edite no Excel e importe de volta. Colunas: Mês (AAAA-MM), Indicador, Tipo, Meta. A aba Comissão traz os níveis de comissão de cada indicador (a partir de % da meta, ganho e forma do ganho). Indicador com nome novo é criado na importação. A planilha é a mesma do app Android.</p>
   <div class="btns"><button class="btn" data-a="xlsout">Exportar Excel</button><button class="btn o" data-a="xlsin">Importar Excel</button></div></div>`;
   // calendário
   const sel = new Set(m.workDays); const off = dow(ym, 1);
@@ -638,14 +656,61 @@ async function shareOrDownload(blob, name) {
   download(blob, name);
 }
 function exportExcel() {
-  const rows = [['Mês', 'Indicador', 'Tipo', 'Meta']];
+  const rows = [EDIT ? ['Mês', 'Indicador', 'Tipo', 'Meta', 'Vendedor (e-mail)', 'Nome do vendedor'] : ['Mês', 'Indicador', 'Tipo', 'Meta']];
   const keys = Object.keys(S.months).filter((k) => Object.keys(S.months[k].goals).length).sort();
   for (const k of keys) for (const ind of S.indicators) { const g = S.months[k].goals[ind.id]; if (g != null) rows.push([k, ind.name, typeNames[ind.type], g]); }
   if (!keys.length) for (const ind of S.indicators) rows.push([ymKey(nowYm()), ind.name, typeNames[ind.type], null]);
+  if (EDIT && EDIT.sellers.length) {
+    // metas por vendedor: meses com meta + mês atual; em branco = usa a meta padrão (linha sem vendedor)
+    const sk = [...new Set([...keys, ...Object.keys(EDIT.sellerGoals || {}), ymKey(nowYm())])].sort();
+    for (const k of sk) for (const sl of EDIT.sellers) for (const ind of S.indicators) {
+      const g = EDIT.sellerGoals?.[k]?.[sl.email]?.[ind.id];
+      rows.push([k, ind.name, typeNames[ind.type], g ?? null, sl.email, sl.name || '']);
+    }
+  }
   const inds = [['Indicador', 'Tipo'], ...S.indicators.map((i) => [i.name, typeNames[i.type]])];
-  const help = [['Como usar'], ['Na aba Metas, uma linha por mês e indicador.'], ['Mês: AAAA-MM (ex.: 2026-12) ou MM/AAAA (ex.: 12/2026).'], ['Tipo: Valor (R$) ou Quantidade.'], ['Indicador com nome novo é criado ao importar. Linhas com meta vazia são ignoradas.']];
+  const comm = [['Indicador', 'Tipo', 'Nível', 'A partir de (% da meta)', 'Ganho', 'Forma do ganho']];
+  for (const ind of S.indicators) {
+    const lv = [...(ind.levels || [])].sort((a, b) => a.pct - b.pct);
+    if (!lv.length) comm.push([ind.name, typeNames[ind.type], 1, null, null, null]);
+    lv.forEach((l, i) => comm.push([ind.name, typeNames[ind.type], i + 1, l.pct, l.value, Comm.unitLabels(ind.type)[Math.max(0, Math.min(2, l.unit | 0))]]));
+  }
+  const help = [['Como usar'], ['Na aba Metas, uma linha por mês e indicador.'], ...(EDIT ? [['Vendedor (e-mail): vazio = meta padrão da empresa. Com e-mail = meta só daquele vendedor (meta vazia = ele usa a padrão).']] : []), ['Mês: AAAA-MM (ex.: 2026-12) ou MM/AAAA (ex.: 12/2026).'], ['Tipo: Valor (R$) ou Quantidade.'], ['Indicador com nome novo é criado ao importar. Linhas com meta vazia são ignoradas.'], [''],
+    ['Aba Comissão: uma linha por nível de cada indicador.'], ['A partir de (% da meta): só o número. Ex.: 100 = ao bater 100% da meta.'], ['Ganho: o valor que você ganha naquele nível.'],
+    ['Forma do ganho: R$ fixo, %, % das vendas (indicador em R$) ou R$ por unidade (indicador de quantidade).'], ['Ao importar, os níveis de cada indicador que aparece na aba Comissão são trocados pelos da planilha. Deixe o % vazio para tirar a comissão.']];
   const t = today();
-  shareOrDownload(XLSX.write([['Metas', rows], ['Indicadores', inds], ['Ajuda', help]], [12, 32, 18, 16]), `metas-${t.y}-${pad2(t.m)}-${pad2(t.d)}.xlsx`);
+  shareOrDownload(XLSX.write([['Metas', rows], ['Comissão', comm], ['Indicadores', inds], ['Ajuda', help]], [12, 32, 18, 16, 14, 18]), `metas-${t.y}-${pad2(t.m)}-${pad2(t.d)}.xlsx`);
+}
+function parseUnitCell(v) {
+  const t = String(v ?? '').toLowerCase().trim();
+  if (t.includes('fix')) return 0;
+  if (t.includes('venda') || t.includes('unidade') || t.includes('realiz') || t.includes('por un')) return 2;
+  if (t.includes('%') || t.startsWith('perc')) return 1;
+  return 0;
+}
+async function importCommSheet(buf) {
+  const has = await XLSX.sheetNames(buf);
+  const name = has.find((n) => ['comissão', 'comissao'].includes(n.toLowerCase()));
+  if (!name) return { n: 0, created: 0, skipped: [] };
+  const rows = await XLSX.read(buf, name);
+  const header = (rows[0] || []).map((x) => String(x ?? '').toLowerCase().trim());
+  const find = (...k) => header.findIndex((h) => k.some((x) => h.startsWith(x)));
+  const pick = (i, d) => (i >= 0 ? i : d);
+  const cI = pick(find('indicador'), 0), cT = find('tipo'), cP = pick(find('a partir', '%', 'percent'), 3), cV = pick(find('ganho', 'valor'), 4), cU = pick(find('forma', 'unidade'), 5);
+  const num = (v) => (typeof v === 'number' ? v : v == null || String(v).trim() === '' ? null : parseNumber(String(v).replace('%', '').trim()));
+  const map = new Map(); const skipped = []; let created = 0;
+  rows.slice(1).forEach((r, i) => {
+    const nm = String((r || [])[cI] ?? '').trim(); if (!nm) return;
+    let ind = S.indicators.find((x) => x.name.trim().toLowerCase() === nm.toLowerCase());
+    if (!ind) { ind = { id: newId() + 100 + created, name: nm, type: (cT >= 0 && parseType(r[cT])) || 'MOEDA', levels: [] }; S.indicators.push(ind); created++; }
+    if (!map.has(ind)) map.set(ind, []);
+    let pct = num(r[cP]); if (pct == null) return;
+    if (typeof r[cP] === 'number' && pct > 0 && pct <= 3) pct *= 100; // célula em % no Excel (1 = 100%)
+    const v = num(r[cV]); if (v == null) { skipped.push(`Comissão, linha ${i + 2}: sem ganho`); return; }
+    map.get(ind).push({ pct, value: v, unit: parseUnitCell(r[cU]) });
+  });
+  map.forEach((l, ind) => { ind.levels = l.sort((a, b) => a.pct - b.pct); });
+  return { n: map.size, created, skipped };
 }
 function importExcel() {
   pickFile('.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', async (file) => {
@@ -658,6 +723,7 @@ function importExcel() {
       const hasHeader = header.some((x) => x.startsWith('mês') || x.startsWith('mes') || x.startsWith('indicador') || x.startsWith('meta'));
       const cM = find('mês', 'mes') >= 0 ? find('mês', 'mes') : 0, cI = find('indicador', 'nome') >= 0 ? find('indicador', 'nome') : 1;
       const cT = find('tipo') >= 0 ? find('tipo') : (hasHeader ? -1 : 2), cG = find('meta', 'valor') >= 0 ? find('meta', 'valor') : 3;
+      const cS = hasHeader ? find('vendedor', 'e-mail', 'email') : -1; let sgoals = 0;
       let goals = 0, created = 0; const skipped = [], months = new Set();
       rows.slice(hasHeader ? 1 : 0).forEach((r, i) => {
         const line = i + (hasHeader ? 2 : 1);
@@ -670,12 +736,22 @@ function importExcel() {
         const type = cT >= 0 ? parseType(r[cT]) : null;
         let ind = S.indicators.find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
         if (!ind) { ind = { id: newId() + created, name, type: type || 'MOEDA' }; S.indicators.push(ind); created++; } else if (type) ind.type = type;
+        const sv = cS >= 0 ? String(r[cS] ?? '').trim().toLowerCase() : '';
+        if (sv) {
+          const sl = EDIT && EDIT.sellers.find((x) => x.email.toLowerCase() === sv || (x.name || '').trim().toLowerCase() === sv);
+          if (!EDIT) { skipped.push(`linha ${line}: meta de vendedor (importe pelo Painel Master)`); return; }
+          if (!sl) { skipped.push(`linha ${line}: vendedor ${sv} não cadastrado na empresa`); return; }
+          ((EDIT.sellerGoals[ymKey(mym)] ||= {})[sl.email] ||= {})[ind.id] = goal; months.add(ymKey(mym)); sgoals++; return;
+        }
         month(mym).goals[ind.id] = goal; months.add(ymKey(mym)); goals++;
       });
+      const cm = await importCommSheet(await file.arrayBuffer()); created += cm.created; skipped.push(...cm.skipped);
       save(); render();
       let msg = `${goals} metas importadas`;
+      if (sgoals) msg += ` e ${sgoals} metas por vendedor`;
       if (months.size) msg += ' (' + [...months].sort().map((k) => monthName(parseYm(k))).join(', ') + ')';
       if (created) msg += `.<br>${created} indicador(es) novo(s) criado(s)`;
+      if (cm.n) msg += `.<br>Comissão atualizada em ${cm.n} indicador(es)`;
       if (skipped.length) msg += '.<br><br>Linhas ignoradas:<br>' + skipped.slice(0, 10).map(esc).join('<br>');
       modal('Importação concluída', `<p>${msg}</p>`, [['OK', '', null]]);
     } catch (e) {
@@ -1126,7 +1202,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
