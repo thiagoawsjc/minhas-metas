@@ -1204,7 +1204,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.16';
+const APP_VERSION = '1.17';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1517,7 +1517,10 @@ function empresaTab() {
     <p class="sub">Você está editando esta empresa. As abas Metas e Config agora mudam a empresa (indicadores, comissões, metas padrão, logo e cores) e valem para todos os vendedores dela.</p>
     <div class="btns"><button class="btn" data-a="mclose">← Voltar ao Painel Master</button><button class="btn r" data-a="mdel">Excluir empresa</button></div></div>`;
   h += `<div class="card"><h3>Vendedores</h3><p class="sub">Quem entrar no app com um destes e-mails vê esta empresa e só pode lançar vendas.</p>`;
-  h += EDIT.sellers.map((s, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="b">${esc(s.name || s.email)}</div><div class="sub" style="margin:0">${esc(s.email)}</div></div><button class="link r" data-a="srm" data-v="${i}" style="font-size:1.2em">✕</button></div>`).join('') || '<p class="sub">Nenhum vendedor ainda.</p>';
+  if (EDIT.sellers.length) h += '<p class="sub">Toque no nome ou no e-mail para corrigir. Salva sozinho.</p>';
+  h += EDIT.sellers.map((s, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px;align-items:flex-start"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+    <input class="txt" data-sn="${i}" value="${esc(s.name || '')}" placeholder="Nome" style="font-weight:700;margin:0"><input class="txt" data-se="${i}" type="email" inputmode="email" autocapitalize="off" value="${esc(s.email)}" placeholder="email@exemplo.com" style="margin:0"></div>
+    <button class="link r" data-a="srm" data-v="${i}" style="font-size:1.2em;padding-top:10px">✕</button></div>`).join('') || '<p class="sub">Nenhum vendedor ainda.</p>';
   h += `<label class="f" style="margin-top:10px">Nome</label><input class="txt" id="sname" placeholder="Ex.: Ana"><label class="f">E-mail</label><input class="txt" id="semail" type="email" inputmode="email" autocapitalize="off" placeholder="ana@email.com">
     <div class="btns" style="margin-top:8px"><button class="btn" data-a="sadd">+ Adicionar vendedor</button></div></div>`;
   h += `<div class="card"><h3>Dados e meta do vendedor em ${monthName(ym)}</h3><p class="sub">Escolha o vendedor para ajustar o nome e a meta dele em cada indicador. Em branco, ele usa a meta padrão (em cinza).</p>`;
@@ -1543,6 +1546,8 @@ afterRender[5] = () => {
     const v = parseNumber(inp.value); if (v == null) delete m.goals[inp.dataset.goal]; else m.goals[inp.dataset.goal] = v; save();
   }));
   const nm = $('#sgname'); if (nm) nm.addEventListener('input', () => { EDIT.sellers[+nm.dataset.i].name = nm.value.trim(); saveCompanySoon(); });
+  document.querySelectorAll('[data-sn]').forEach((inp) => inp.addEventListener('input', () => { EDIT.sellers[+inp.dataset.sn].name = inp.value.trim(); saveCompanySoon(); }));
+  document.querySelectorAll('[data-se]').forEach((inp) => inp.addEventListener('change', () => changeSellerEmail(+inp.dataset.se, inp)));
   const kk = $('#iakey'); if (kk) kk.addEventListener('change', () => { try { localStorage.setItem(IA_KEY, kk.value.trim()); } catch (e) {} toast('Chave guardada neste navegador'); });
 };
 // Caixa para escolher o vendedor (abas Empresa e Metas do Painel Master). '' = meta padrão
@@ -1568,6 +1573,24 @@ function wireSellerGoals() {
     if (!Object.keys(g).length) delete EDIT.sellerGoals[k][e];
     saveCompanySoon();
   }));
+}
+// Troca o e-mail de um vendedor: leva junto as metas próprias e o realizado dele
+async function changeSellerEmail(i, inp) {
+  const s = EDIT.sellers[i], old = s.email, email = inp.value.trim().toLowerCase();
+  if (email === old) return;
+  if (!email.includes('@') || email.includes('/') || email.includes(' ')) { toast('Digite um e-mail válido'); inp.value = old; return; }
+  if (EDIT.sellers.some((x, j) => j !== i && x.email === email)) { toast('Esse e-mail já está na lista'); inp.value = old; return; }
+  inp.disabled = true; toast('Trocando o e-mail…');
+  try {
+    const sd = await Company.getSeller(EDIT.cid, old);
+    if (sd.updatedAt) await Company.saveSeller(EDIT.cid, email, sd.data);
+    for (const k of Object.keys(EDIT.sellerGoals)) { const g = EDIT.sellerGoals[k]; if (g[old]) { g[email] = g[old]; delete g[old]; } }
+    s.email = email; if (EDIT.sgSel === old) EDIT.sgSel = email;
+    const err = await pushCompany(); if (err) throw err;
+    if (sd.updatedAt) { try { await Cloud.http('DELETE', Company.url(EDIT.cid, '/sellers/' + encId(old)), null, await Cloud.token()); } catch (e) {} }
+    Company.dropRequest(email).catch(() => {});
+    toast('E-mail trocado'); render();
+  } catch (e) { toast('Não foi possível trocar: ' + (e.code ? friendly(e) : e.message)); inp.value = old; inp.disabled = false; }
 }
 function addSeller() {
   const name = $('#sname').value.trim(), email = $('#semail').value.trim().toLowerCase();
