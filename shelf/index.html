@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelf – Fatiados Curados</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mut:#6b6a64;--line:#e4e2da;--y:#e8b800;--yb:#fff6cc;--o:#ee7a1c;--ob:#ffe6d1;--track:rgba(0,0,0,.12)}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#222220;--ink:#f1f0ea;--mut:#a3a29a;--line:#34332f;--yb:#3a3210;--ob:#3d2512;--track:rgba(255,255,255,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--bg);padding:12px 12px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+.row{display:flex;gap:8px;margin-top:8px}
+.row>*{flex:1;min-width:0}
+.lbl{font-size:12px;color:var(--mut)}
+.chips{display:flex;gap:6px;margin-top:8px}
+.chip{flex:1;text-align:center;padding:9px 4px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:14px;cursor:pointer;user-select:none}
+.chip.on{border-color:var(--ink);font-weight:600}
+.legend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);margin-top:8px}
+.legend i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,hsl(0,75%,45%),hsl(40,80%,48%),hsl(80,70%,42%),hsl(120,60%,38%))}
+.sum{font-size:13px;color:var(--mut);padding:8px 12px 0}
+main{padding:8px 6px 150px;max-width:760px;margin:0 auto}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border:1px solid var(--line)}
+thead th{cursor:pointer;user-select:none;position:sticky;top:0;z-index:3;box-shadow:0 1px 0 var(--line);padding:6px 4px;font-size:12px;font-weight:700;text-align:right;white-space:nowrap;background:var(--card)}
+thead th.y{background:var(--yb)}thead th.o{background:var(--ob)}
+thead th:first-child{text-align:left;padding-left:8px}
+th.g,td.k{border-left:2px solid var(--line)}
+td.y{background:var(--yb)}td.o{background:var(--ob)}
+td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;vertical-align:top;font-variant-numeric:tabular-nums}
+td:first-child{text-align:left;padding-left:8px;line-height:1.2;word-break:break-word}
+td.k{font-weight:700;white-space:nowrap}
+td.dt{white-space:nowrap;font-size:12px;min-width:56px}
+td.dt small{display:block;font-size:10px;color:var(--mut)}
+.bar{height:5px;border-radius:3px;background:var(--track);margin-top:3px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+.nm{font-weight:600;font-size:13px}
+.cd{font-size:11px;color:var(--mut)}
+.nil{color:var(--mut);opacity:.6}
+.none{text-align:center;color:var(--mut);padding:40px 0}
+.ars{display:flex;justify-content:flex-end;gap:4px;margin-top:3px}
+.ars:first-child{justify-content:flex-start}
+th:first-child .ars{justify-content:flex-start}
+.ar{display:inline-block;min-width:26px;text-align:center;padding:4px 0;border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:11px;line-height:1;color:var(--mut)}
+.ar.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button{font:inherit;cursor:pointer}
+button.clr{background:none;border:0;color:var(--mut);font-size:13px;padding:6px 0;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shelf · Fatiados Curados</h1>
+  <input id="q" type="search" placeholder="Buscar produto ou código…" autocomplete="off">
+  <div class="chips" id="shelf">
+    <div class="chip on" data-v="all">Todos</div>
+    <div class="chip" data-v="y">🟡 Amarelo</div>
+    <div class="chip" data-v="o">🟠 Laranja</div>
+  </div>
+  <div class="row" style="justify-content:space-between;align-items:center"><span class="lbl">Setas ▲ ▼ no título ordenam a coluna</span><button class="clr" id="clr" style="flex:none">Limpar tudo</button></div>
+  <div class="legend"><span>vence logo</span><i></i><span>90+ dias</span></div>
+</header>
+<div class="sum" id="sum"></div>
+<div class="sum" id="upd"></div>
+<main id="list"></main>
+<script>
+// [codigo, produto, qtd amarelo, validade amarelo, qtd laranja, validade laranja]
+let DATA=[],updatedAt=null;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fd=s=>s?s.split('-').reverse().join('/').replace(/\/(\d\d)(\d\d)$/,'/$2'):'';
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const days=s=>Math.round((new Date(s+'T12:00:00')-new Date(new Date().toDateString()+' 12:00'))/864e5);
+const MAXD=90; // barra cheia (verde) a partir de 90 dias
+let shelf='all',sortKey='name',sortDir='asc';
+try{const v=localStorage.getItem('shelfFilter');if(v)shelf=v}catch(e){}
+
+function filterRows(text,shelf){
+  const t=norm(text.trim()), sy=shelf!=='o', so=shelf!=='y';
+  return DATA.filter(r=>(!t||norm(r.name+' '+r.code).includes(t))&&((sy&&r.yq>0)||(so&&r.oq>0)));
+}
+function render(){
+  document.querySelectorAll('#shelf .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===shelf));
+  const sy=shelf!=='o', so=shelf!=='y';
+  const rows=filterRows($('q').value,shelf);
+  const dir=sortDir==='asc'?1:-1, k=sortKey;
+  const byName=(a,b)=>a.name.localeCompare(b.name,'pt-BR');
+  const val=(r,key)=>{const q=key[0]==='y'?r.yq:r.oq, shown=key[0]==='y'?sy:so; return (shown&&q>0)?r[key]:null};
+  rows.sort((a,b)=>{
+    if(k==='name')return dir*byName(a,b);
+    const va=val(a,k),vb=val(b,k);
+    if(va===null&&vb===null)return byName(a,b);
+    if(va===null)return 1; if(vb===null)return -1;
+    const c=typeof va==='string'?va.localeCompare(vb):va-vb;
+    return c?dir*c:byName(a,b);
+  });
+  const qty=r=>(sy&&r.yq>0?r.yq:0)+(so&&r.oq>0?r.oq:0);
+  const tot=rows.reduce((s,r)=>s+qty(r),0);
+  $('sum').textContent=rows.length+' produto'+(rows.length===1?'':'s')+' · '+fmt(tot)+' kg';
+  const H=(key,cls,txt)=>'<th class="'+cls+'" data-k="'+key+'"><div>'+txt+'</div><div class="ars"><span class="ar'+(sortKey===key&&sortDir==='asc'?' on':'')+'" data-d="asc">▲</span><span class="ar'+(sortKey===key&&sortDir==='desc'?' on':'')+'" data-d="desc">▼</span></div></th>';
+  const th='<thead><tr>'+H('name','n','Produto')+(sy?H('yq','y g','🟡 kg')+H('yd','y','val.'):'')+(so?H('oq','o g','🟠 kg')+H('od','o','val.'):'')+'</tr></thead>';
+  $('list').innerHTML=rows.length?'<table>'+th+'<tbody>'+rows.map(r=>'<tr><td><div class="nm">'+esc(r.name)+'</div><div class="cd">'+esc(r.code)+'</div></td>'+(sy?cell('y',r.yq,r.yd):'')+(so?cell('o',r.oq,r.od):'')+'</tr>').join('')+'</tbody></table>':'<table>'+th+'</table><div class="none">Nenhum produto encontrado.</div>';
+  document.querySelectorAll('#list th').forEach(h=>h.onclick=e=>{
+    const key=h.dataset.k, ar=e.target.closest&&e.target.closest('.ar');
+    if(ar){sortKey=key;sortDir=ar.dataset.d}
+    else if(sortKey===key)sortDir=sortDir==='asc'?'desc':'asc';
+    else{sortKey=key;sortDir='asc'}
+    render();
+  });
+}
+function cell(c,q,d){
+  if(!(q>0))return '<td class="'+c+' k nil">–</td><td class="'+c+' dt nil">–</td>';
+  const n=days(d), l=n<0?'vencido':n===0?'hoje':n+' d';
+  const pct=Math.max(0,Math.min(1,n/MAXD)), w=n<=0?4:Math.max(6,Math.round(pct*100));
+  const col=n<=0?'hsl(0,75%,42%)':'hsl('+Math.round(pct*120)+',72%,42%)';
+  return '<td class="'+c+' k">'+fmt(q)+'</td><td class="'+c+' dt">'+fd(d)+'<small>'+l+'</small><div class="bar"><i style="width:'+w+'%;background:'+col+'"></i></div></td>';
+}
+document.querySelectorAll('#shelf .chip').forEach(c=>c.onclick=()=>{shelf=c.dataset.v;try{localStorage.setItem('shelfFilter',shelf)}catch(e){}render()});
+$('q').addEventListener('input',render);
+$('clr').onclick=()=>{$('q').value='';sortKey='name';sortDir='asc';shelf='all';render()};
+const clean=r=>({code:String(r.code??''),name:String(r.name??''),yq:Number(r.yq)||0,yd:r.yd||null,oq:Number(r.oq)||0,od:r.od||null});
+function showUpd(t){
+  const el=$('upd');
+  if(t){el.textContent=t;return}
+  if(updatedAt){const d=new Date(updatedAt);el.textContent='Atualizado em '+d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+}
+fetch('data.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+  DATA=(d.rows||[]).map(clean);updatedAt=d.updated||null;showUpd();render();
+}).catch(()=>{showUpd('Não consegui carregar os dados. Tente atualizar a página.');render()});
+render();
+</script>
+</body>
+</html>
