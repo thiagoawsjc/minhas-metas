@@ -182,7 +182,7 @@ function render() {
   const isNow = ymCmp(ym, nowYm()) === 0;
   const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:calc(30px*min(var(--fs),1.4));max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--on-primary);color:var(--primary)">Sair</button>' : ''}</div>` +
+  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--on-primary);color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('');
@@ -328,7 +328,7 @@ async function drawDashboard(land) {
   let x = pad + 36;
   if (logo) { rr(x, y + 47, 96, 96, 18, '#fff'); img(logo, x + 6, y + 53, 84); x += 120; }
   const nameMax = W - pad - 36 - (land ? 560 : 330) - x;
-  const email = Cloud.loggedIn() ? Cloud.get().email : null;
+  const email = Cloud.loggedIn() ? (Cloud.get().name || Cloud.get().email) : null;
   text(S.companyName.trim() || 'Minhas Metas', x, y + (email ? 92 : 108), land ? 46 : 40, S.companyColor ? toCss(S.companyColor) : on, true, 'left', nameMax);
   if (email) text('👤 ' + email, x, y + 136, 24, on, false, 'left', nameMax);
   const d = new Date();
@@ -978,7 +978,9 @@ const Cloud = {
   get() { try { return JSON.parse(localStorage.getItem(CKEY)) || {}; } catch (e) { return {}; } },
   set(p) { const c = { ...Cloud.get(), ...p }; localStorage.setItem(CKEY, JSON.stringify(c)); return c; },
   clear() { localStorage.removeItem(CKEY); },
-  loggedIn() { const c = Cloud.get(); return !!(c.uid && c.refresh); },
+  // Vendedor entra sem senha (escolhe empresa e nome): guest. Só o administrador usa e-mail e senha.
+  loggedIn() { const c = Cloud.get(); return !!((c.uid && c.refresh) || (c.guest && c.cid && c.email)); },
+  isGuest() { const c = Cloud.get(); return !!(c.guest && !c.refresh); },
   async http(method, url, body, token, form) {
     const h = {};
     if (token) h.Authorization = 'Bearer ' + token;
@@ -1004,8 +1006,9 @@ const Cloud = {
   async reset(email) { await Cloud.http('POST', `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FB.key}`, { requestType: 'PASSWORD_RESET', email }); },
   async token() {
     const c = Cloud.get();
+    // Sem login de administrador (vendedor que escolheu empresa e nome): acesso aberto pelas regras do Firestore
+    if (!c.refresh) return null;
     if (c.token && Date.now() < c.expires) return c.token;
-    if (!c.refresh) throw new CloudError('NO_SESSION', 'Faça login novamente');
     const r = await Cloud.http('POST', `https://securetoken.googleapis.com/v1/token?key=${FB.key}`, null, null, 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(c.refresh));
     Cloud.set({ token: r.id_token, refresh: r.refresh_token, expires: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 });
     return r.id_token;
@@ -1118,6 +1121,11 @@ async function syncFromCloud(force) {
 }
 function contaCard() {
   const c = Cloud.get();
+  if (Cloud.isGuest()) {
+    return `<div class="card"><h3>Conta</h3><p>Você entrou como <b>${esc(c.name || c.email)}</b></p><p class="sub" id="syncst">${esc(syncStatus || syncedText())}</p>
+      <p class="sub">Suas vendas são salvas automaticamente. Em outro aparelho, é só escolher a empresa e o seu nome.</p>
+      <div class="btns"><button class="btn" data-a="syncnow">Sincronizar agora</button><button class="btn o" data-a="logout">Sair</button></div></div>`;
+  }
   if (Cloud.loggedIn()) {
     return `<div class="card"><h3>Conta</h3><p>Conectado como <b>${esc(c.email)}</b></p><p class="sub" id="syncst">${esc(syncStatus || syncedText())}</p>
       <p class="sub">Seus dados são salvos na conta automaticamente. Entre com o mesmo e-mail e senha em outro iPhone, celular ou tablet para ver tudo.</p>
@@ -1126,7 +1134,7 @@ function contaCard() {
   return `<div class="card"><h3>Conta</h3><p class="sub">Você está usando sem conta: os dados ficam só neste aparelho. Crie uma conta (ou entre) para acessar em qualquer aparelho.</p>
     <div class="btns"><button class="btn" data-a="gologin">Entrar ou criar conta</button></div></div>`;
 }
-function loginScreen() {
+function adminLoginScreen() {
   onLogin = true; closeModal();
   applyTheme();
   document.body.classList.add('login');
@@ -1141,7 +1149,42 @@ function loginScreen() {
       <button class="btn o" style="width:100%;margin-top:8px" data-a="login" data-v="1">Criar conta</button>
       <button class="link" style="width:100%;margin-top:12px;font-weight:700" data-a="forgot">Esqueci minha senha</button>
     </form>
+    <button class="link" style="width:100%;margin-top:4px" data-a="entryretry">← Voltar para a escolha de empresa</button>
 </div>`;
+}
+// Tela inicial: escolher a empresa e depois o vendedor (sem senha)
+async function loginScreen() {
+  onLogin = true; closeModal();
+  S = freshState(); applyTheme();
+  document.body.classList.add('login');
+  $('#content').innerHTML = `<div class="loginbox"><div style="height:40px"></div><h1 style="text-align:center;color:var(--primary);margin:6px 0">Minhas Metas</h1>
+    <p class="sub" style="text-align:center">Escolha a sua empresa e o seu nome para ver suas metas.</p>
+    <div class="card" id="entry"><p class="sub">Carregando empresas…</p></div>
+    <button class="link" style="width:100%;margin-top:8px;font-weight:700" data-a="adminlogin">Sou o administrador</button></div>`;
+  let dir;
+  try { dir = await Company.directory(); } catch (e) { $('#entry').innerHTML = `<p class="sub" style="color:#D32F2F">${esc(friendly(e))}</p><button class="btn o" style="width:100%" data-a="entryretry">Tentar de novo</button>`; return; }
+  if (!onLogin || !$('#entry')) return;
+  $('#entry').innerHTML = `<h3>Empresa</h3>` + (dir.length ? dir.map((c) => `<button class="btn o" style="width:100%;margin-top:8px" data-a="entrycomp" data-v="${esc(c.cid)}">${esc(c.name)}</button>`).join('') : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>');
+}
+async function entryCompany(cid) {
+  const box = $('#entry'); if (!box) return;
+  box.innerHTML = '<p class="sub">Carregando vendedores…</p>';
+  try {
+    const c = await Company.get(cid);
+    const sellers = (c.raw.sellers || []).filter((x) => x.email).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'pt-BR'));
+    box.innerHTML = `<h3>${esc(c.raw.companyName || 'Empresa')}</h3><p class="sub">Toque no seu nome.</p>` +
+      (sellers.length ? sellers.map((x) => `<button class="btn o" style="width:100%;margin-top:8px" data-a="entryseller" data-v="${esc(x.email)}" data-c="${esc(cid)}" data-n="${esc(x.name || '')}">${esc(x.name || x.email)}</button>`).join('') : '<p class="sub">Nenhum vendedor cadastrado nesta empresa ainda.</p>') +
+      '<button class="link" style="width:100%;margin-top:12px" data-a="entryretry">← Outra empresa</button>';
+  } catch (e) { box.innerHTML = `<p class="sub" style="color:#D32F2F">${esc(friendly(e))}</p><button class="btn o" style="width:100%" data-a="entryretry">Voltar</button>`; }
+}
+async function entrySeller(cid, email, name) {
+  Cloud.clear(); Cloud.set({ guest: true, email, cid, name, mode: 'seller', offline: false });
+  toast('Entrando…');
+  try {
+    const r = await pullSeller();
+    if (!r) { Cloud.clear(); toast('Esse vendedor não está mais nesta empresa'); loginScreen(); return; }
+    applyRemote(r); leaveLogin(); toast(`Bem-vindo${name ? ', ' + name.split(' ')[0] : ''}!`);
+  } catch (e) { Cloud.clear(); toast('Não foi possível entrar: ' + friendly(e)); loginScreen(); }
 }
 function lmsg(t, err) { const m = $('#lmsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#D32F2F' : 'var(--text2)'; } }
 function lbusy(b) { document.querySelectorAll('#lform button').forEach((x) => { x.disabled = b; x.style.opacity = b ? 0.5 : 1; }); }
@@ -1183,8 +1226,8 @@ async function doForgot() {
   lbusy(false);
 }
 function doLogout() {
-  modal('Sair da conta', '<p>Seus dados continuam guardados na conta, e saem deste aparelho. Para ver de novo, é só entrar com o mesmo e-mail e senha.</p>', [['Cancelar', 'o', null], ['Sair', '', () => {
-    const finish = () => { const email = Cloud.get().email; Cloud.clear(); Cloud.set({ email }); localStorage.removeItem(KEY); S = freshState(); tab = 0; loginScreen(); };
+  modal('Sair da conta', Cloud.isGuest() ? '<p>Suas vendas continuam guardadas. Para ver de novo, é só escolher a empresa e o seu nome.</p>' : '<p>Seus dados continuam guardados na conta, e saem deste aparelho. Para ver de novo, é só entrar com o mesmo e-mail e senha.</p>', [['Cancelar', 'o', null], ['Sair', '', () => {
+    const finish = () => { const c0 = Cloud.get(); Cloud.clear(); if (!c0.guest) Cloud.set({ email: c0.email }); localStorage.removeItem(KEY); S = freshState(); tab = 0; loginScreen(); };
     if (!Cloud.get().dirty) { finish(); return; }
     toast('Enviando últimas alterações…');
     pushNow().then((err) => {
@@ -1201,6 +1244,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'offline') { Cloud.set({ offline: true }); leaveLogin(); }
   else if (a === 'gologin') { Cloud.set({ offline: false }); loginScreen(); }
   else if (a === 'logout') doLogout();
+  else if (a === 'adminlogin') adminLoginScreen();
+  else if (a === 'entryretry') loginScreen();
+  else if (a === 'entrycomp') entryCompany(el.dataset.v);
+  else if (a === 'entryseller') entrySeller(el.dataset.c, el.dataset.v, el.dataset.n);
   else if (a === 'syncnow') { checkUpdate(); Cloud.get().dirty ? pushNow() : syncFromCloud(true); }
 });
 document.addEventListener('visibilitychange', () => {
@@ -1210,7 +1257,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.19';
+const APP_VERSION = '1.20';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1239,7 +1286,7 @@ const MASTER_EMAILS = ['thiagoawsjc@gmail.com'];
 const IA_KEY = 'minhas-metas-ia-chave';
 const IA_ENABLED = false; // leitura de imagens por IA: desligada (1.16) — Thiago manda as fotos no chat e o Claude lança
 const myEmail = () => (Cloud.get().email || '').trim().toLowerCase();
-const isMaster = () => Cloud.loggedIn() && MASTER_EMAILS.includes(myEmail());
+const isMaster = () => Cloud.loggedIn() && !Cloud.isGuest() && MASTER_EMAILS.includes(myEmail());
 // Desde a 1.14 o gestor também fica sem empresa (sem metas nem resultados) até se cadastrar como vendedor de uma empresa
 const accMode = () => { const m = Cloud.get().mode || 'waiting'; return m === 'personal' ? 'waiting' : m; };
 const LOCKED = () => !EDIT && Cloud.loggedIn() && accMode() === 'seller';
@@ -1386,6 +1433,7 @@ async function pullSeller() {
   return { updatedAt: Math.max(c.updatedAt, seller.updatedAt), data: sellerState(c.raw, imgs, seller, email) };
 }
 function waitingScreen() {
+  if (Cloud.isGuest()) { Cloud.clear(); toast('Seu nome não está mais nesta empresa. Escolha de novo.'); loginScreen(); return; }
   onLogin = true; closeModal();
   S = freshState(); applyTheme();
   document.body.classList.add('login');
