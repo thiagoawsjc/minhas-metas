@@ -117,6 +117,18 @@ table.mt td{padding:8px 3px;border-bottom:1px solid var(--line);text-align:cente
 table.mt td.nm{text-align:left;font-weight:700;padding-left:6px;white-space:normal;line-height:1.15}
 table.mt .pill{font-size:.9em;padding:3px 7px}
 table.mt tr.tot td{font-weight:800;border:0;background:color-mix(in srgb,var(--primary) 10%,transparent)}
+body.login{background:radial-gradient(1200px 600px at 110% -10%,rgba(0,229,255,.55),transparent 60%),radial-gradient(900px 500px at -20% 110%,rgba(255,200,61,.35),transparent 60%),linear-gradient(160deg,#062a5c 0%,#0a6fd1 50%,#00a6d6 100%) fixed!important}
+body.login::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%)}
+body.login #content{background:transparent}
+.login .hero{text-align:center;color:#fff;padding:40px 8px 18px;position:relative}
+.login .hero .logo{width:112px;height:112px;margin:0 auto 14px;border-radius:30px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);box-shadow:0 0 50px rgba(0,229,255,.35),0 12px 30px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;animation:float 4s ease-in-out infinite}
+.login .hero .logo img{width:96px;height:96px}
+.login .hero h1{margin:4px 0 6px;font-size:2em;font-weight:800;letter-spacing:.5px;color:#fff;text-shadow:0 0 18px rgba(0,229,255,.5)}
+.login .hero p{margin:0;color:rgba(255,255,255,.8);font-size:.95em}
+.login #entry,.login .loginbox .card{background:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:0 20px 50px rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.login .loginbox>.link{color:#fff}
+.login #lform .btn{background:#0A6FD1;border-color:#0A6FD1;color:#fff}.login #lform .btn.o{background:#fff;color:#0A6FD1}.login #lform .link{color:#0A6FD1}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 </style>
 </head>
 <body>
@@ -125,7 +137,7 @@ table.mt tr.tot td{font-weight:800;border:0;background:color-mix(in srgb,var(--p
 <main id="main"><div class="wrap" id="content"></div></main>
 <nav id="nav"></nav>
 <input type="file" id="filepick" hidden>
-<script src="xlsx.js?v=1.24"></script>
-<script src="app.js?v=1.24"></script>
+<script src="xlsx.js?v=1.25"></script>
+<script src="app.js?v=1.25"></script>
 </body>
 </html>

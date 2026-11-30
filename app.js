@@ -1206,8 +1206,8 @@ function adminLoginScreen() {
   applyTheme();
   document.body.classList.add('login');
   const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:72px;max-width:220px;object-fit:contain;display:block;margin:24px auto 8px">` : '<div style="height:40px"></div>';
-  $('#content').innerHTML = `<div class="loginbox">${logo}<h1 style="text-align:center;color:var(--primary);margin:6px 0">${esc(S.companyName.trim() || 'Minhas Metas')}</h1>
-    <p class="sub" style="text-align:center">Entre com sua conta para ver suas metas e lançamentos em qualquer aparelho.</p>
+  $('#content').innerHTML = `<div class="loginbox"><div class="hero"><div class="logo"><img src="icon-192.png" alt=""></div><h1>Minhas Metas</h1>
+    <p>Área do administrador: entre com e-mail e senha.</p></div>
     <form class="card" id="lform" onsubmit="return false">
       <label class="f">E-mail</label><input class="txt" id="lemail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" value="${esc(Cloud.get().email || '')}" placeholder="seu@email.com">
       <label class="f">Senha</label><input class="txt" id="lpass" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres">
@@ -1224,14 +1224,16 @@ async function loginScreen() {
   onLogin = true; closeModal();
   S = freshState(); applyTheme();
   document.body.classList.add('login');
-  $('#content').innerHTML = `<div class="loginbox"><div style="height:40px"></div><h1 style="text-align:center;color:var(--primary);margin:6px 0">Minhas Metas</h1>
-    <p class="sub" style="text-align:center">Escolha a sua empresa e o seu nome para ver suas metas.</p>
+  $('#content').innerHTML = `<div class="loginbox"><div class="hero"><div class="logo"><img src="icon-192.png" alt=""></div><h1>Minhas Metas</h1>
+    <p>Escolha a sua empresa e o seu nome para ver suas metas.</p></div>
     <div class="card" id="entry"><p class="sub">Carregando empresas…</p></div>
     <button class="link" style="width:100%;margin-top:8px;font-weight:700" data-a="adminlogin">Sou o administrador</button></div>`;
   let dir;
   try { dir = await Company.directory(); } catch (e) { $('#entry').innerHTML = `<p class="sub" style="color:#D32F2F">${esc(friendly(e))}</p><button class="btn o" style="width:100%" data-a="entryretry">Tentar de novo</button>`; return; }
+  // cor de cada empresa = cor principal cadastrada no Painel Master
+  await Promise.all(dir.map((c) => Company.get(c.cid).then((x) => { const p = x.raw?.palette?.primary; if (typeof p === 'number') c.color = p; }).catch(() => {})));
   if (!onLogin || !$('#entry')) return;
-  $('#entry').innerHTML = `<h3>Empresa</h3>` + (dir.length ? dir.map((c) => `<button class="btn o" style="width:100%;margin-top:8px" data-a="entrycomp" data-v="${esc(c.cid)}">${esc(c.name)}</button>`).join('') : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>');
+  $('#entry').innerHTML = `<h3>Empresa</h3>` + (dir.length ? dir.map((c) => `<button class="btn${c.color == null ? ' o' : ''}" style="width:100%;margin-top:8px${c.color != null ? `;background:${toCss(c.color)};border-color:${toCss(c.color)};color:${contrastOn(c.color)};box-shadow:0 4px 14px ${toCss(c.color)}55` : ''}" data-a="entrycomp" data-v="${esc(c.cid)}">${esc(c.name)}</button>`).join('') : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>');
 }
 async function entryCompany(cid) {
   const box = $('#entry'); if (!box) return;
@@ -1324,7 +1326,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.24';
+const APP_VERSION = '1.25';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
