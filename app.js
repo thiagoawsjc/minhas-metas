@@ -1204,7 +1204,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1231,7 +1231,7 @@ checkUpdate();
 // Só o Master edita a empresa. O vendedor lê a empresa dele e grava só o próprio realizado.
 const MASTER_EMAILS = ['thiagoawsjc@gmail.com'];
 const IA_KEY = 'minhas-metas-ia-chave';
-const IA_ENABLED = true; // leitura de imagens por IA (ligada na 1.15 a pedido do Thiago)
+const IA_ENABLED = false; // leitura de imagens por IA: desligada (1.16) — Thiago manda as fotos no chat e o Claude lança
 const myEmail = () => (Cloud.get().email || '').trim().toLowerCase();
 const isMaster = () => Cloud.loggedIn() && MASTER_EMAILS.includes(myEmail());
 // Desde a 1.14 o gestor também fica sem empresa (sem metas nem resultados) até se cadastrar como vendedor de uma empresa
