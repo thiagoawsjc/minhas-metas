@@ -289,10 +289,42 @@ function painel() {
   h += '<div class="btns" style="margin:0 0 10px"><button class="btn" style="width:100%" data-a="dash">📤 Compartilhar dashboard</button></div>';
   h += sortSelector();
   const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
-  const comms = list.map(([ind, r]) => [ind, Comm.compute(ind.levels || [], r.goal, r.done, ind.type), r]).filter(([, c]) => c);
-  if (comms.length) h += commissionSummary(comms);
-  for (const [ind, r] of list) h += indicatorCard(ind, r, m);
+  h += metasTable(list) + commRulesTable(list);
   return h;
+}
+
+// Tabela "Minhas metas": uma linha por indicador (Meta, Real, %, Falta, comissão) e o total de comissão
+const fmtShort = (v, t) => (t === 'PERCENTUAL' ? fNum.format(v) + '%' : fNum.format(v));
+function commTotals(list) {
+  // soma separada: % (unidade 1) e R$ (as outras). Possível = ganho do nível mais alto ao bater a meta dele.
+  const t = { pct: [0, 0], money: [0, 0] };
+  for (const [ind, r] of list) {
+    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type); if (!c) continue;
+    const k = c.top.unit === 1 ? 'pct' : 'money';
+    t[k][0] += c.current; t[k][1] += Math.max(Comm.gain(c.top, r.goal * c.top.pct / 100, ind.type), c.level === c.top ? c.current : 0);
+  }
+  const fmt = (k, v) => (k === 'pct' ? fmtIn(Math.round(v * 100) / 100) + '%' : fMoney.format(v));
+  return ['pct', 'money'].filter((k) => t[k][1] > 0).map((k) => ({ now: fmt(k, t[k][0]), max: fmt(k, t[k][1]) }));
+}
+function metasTable(list) {
+  const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
+  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>💰</th></tr>`;
+  for (const [ind, r] of list) {
+    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type);
+    const cm = c ? `<b style="color:${c.level ? ok : t2}">${esc(c.level ? c.nowText : Comm.gainText(c.top, ind.type).replace(' das vendas', '').replace(' por unidade', '/un'))}</b>` : '—';
+    h += `<tr><td class="nm">${esc(ind.name)}</td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${cm}</td></tr>`;
+  }
+  const tot = commTotals(list);
+  if (tot.length) h += `<tr class="tot"><td class="nm" colspan="4">Comissão ganha no mês</td><td colspan="2" style="text-align:right;color:${ok}">${tot.map((x) => `${x.now} de ${x.max}`).join('<br>')}</td></tr>`;
+  return h + `</table></div>${tot.length ? '<p class="sub" style="margin:8px 0 0">💰 = comissão do indicador. Fica verde quando você atinge o nível; cinza mostra quanto vale ao bater.</p>' : ''}</div>`;
+}
+function commRulesTable(list) {
+  const withL = list.filter(([ind]) => ind.levels?.length); if (!withL.length) return '';
+  let h = '<div class="card"><h3>📋 Como eu ganho comissão</h3><p class="sub">Regra da empresa, igual para todos.</p><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>A partir de</th><th>Ganho</th></tr>';
+  for (const [ind] of withL) [...ind.levels].sort((a, b) => a.pct - b.pct).forEach((l, i) => { h += `<tr><td class="nm">${i ? '' : esc(ind.name)}</td><td>${fmtIn(l.pct)}% da meta</td><td><b>${esc(Comm.gainText(l, ind.type))}</b></td></tr>`; });
+  const tot = commTotals(list);
+  if (tot.length) h += `<tr class="tot"><td class="nm" colspan="2">Total possível (se bater tudo)</td><td>${tot.map((x) => x.max).join('<br>')}</td></tr>`;
+  return h + '</table></div></div>';
 }
 
 // ======================================================= dashboard (imagem)
@@ -1292,7 +1324,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.23';
+const APP_VERSION = '1.24';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });

@@ -109,6 +109,14 @@ label.f{display:block;color:var(--text2);font-size:.85em;margin-top:8px}
 .card.collapsed .chead>:first-child{margin-bottom:0}
 .collbar{display:flex;justify-content:flex-end;gap:4px;margin:-6px 0 4px}
 .footer{text-align:center;color:var(--text2);font-size:.73em;margin:8px 0 20px}
+.tblwrap{overflow-x:auto;margin:0 -4px}
+table.mt{border-collapse:collapse;width:100%;font-size:.86em}
+table.mt th{background:var(--primary);color:var(--on-primary);padding:7px 3px;font-weight:600;font-size:.92em;text-align:center}
+table.mt th:first-child{text-align:left;padding-left:6px;border-top-left-radius:8px}table.mt th:last-child{border-top-right-radius:8px}
+table.mt td{padding:8px 3px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+table.mt td.nm{text-align:left;font-weight:700;padding-left:6px;white-space:normal;line-height:1.15}
+table.mt .pill{font-size:.9em;padding:3px 7px}
+table.mt tr.tot td{font-weight:800;border:0;background:color-mix(in srgb,var(--primary) 10%,transparent)}
 </style>
 </head>
 <body>
@@ -117,7 +125,7 @@ label.f{display:block;color:var(--text2);font-size:.85em;margin-top:8px}
 <main id="main"><div class="wrap" id="content"></div></main>
 <nav id="nav"></nav>
 <input type="file" id="filepick" hidden>
-<script src="xlsx.js?v=1.23"></script>
-<script src="app.js?v=1.23"></script>
+<script src="xlsx.js?v=1.24"></script>
+<script src="app.js?v=1.24"></script>
 </body>
 </html>
