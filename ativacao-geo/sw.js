@@ -1,5 +1,5 @@
 // Guarda só a "casca" do app; o conteúdo vem sempre do Google.
-const CACHE = 'ativacao-geo-v2';
+const CACHE = 'ativacao-geo-v3';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
