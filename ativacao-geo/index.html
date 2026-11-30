@@ -43,7 +43,7 @@
     var c = document.getElementById('carregando'); c.style.opacity = 0; setTimeout(function(){ c.remove(); }, 300);
   });
   if (!navigator.onLine) document.getElementById('offline').style.display = 'flex';
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); });
 
   // Botão "Instalar app"
   (function () {

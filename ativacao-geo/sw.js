@@ -1,5 +1,5 @@
 // Guarda só a "casca" do app; o conteúdo vem sempre do Google.
-const CACHE = 'ativacao-geo-v3';
+const CACHE = 'ativacao-geo-v4';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
@@ -10,7 +10,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return; // Google: direto da rede
-  e.respondWith(fetch(e.request).then(r => {
+  // no-cache: sempre confere com o servidor, para atualização chegar na hora
+  e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => {
     const copia = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); return r;
   }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
 });
