@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Ativação / Geo</title>
+<meta name="theme-color" content="#0e1320">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ativação Geo">
+<style>
+  html, body { margin:0; height:100%; background:#0e1320; overflow:hidden; }
+  iframe { position:fixed; inset:0; width:100%; height:100%; border:0; display:block; }
+  #carregando { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:#8a96ad; font:15px -apple-system,Segoe UI,Roboto,Arial,sans-serif; transition:opacity .3s; }
+  #carregando img { width:84px; height:84px; border-radius:22px; }
+  #offline { display:none; position:fixed; inset:0; align-items:center; justify-content:center; text-align:center; padding:24px; color:#e7ecf5; font:16px -apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#0e1320; }
+  #offline button { margin-top:14px; padding:12px 22px; border:0; border-radius:12px; font-weight:700; background:linear-gradient(90deg,#22d3ee,#fb923c); color:#0e1320; font-size:15px; }
+</style>
+</head>
+<body>
+<div id="carregando"><img src="icons/icon-192.png" alt=""><span>Carregando…</span></div>
+<div id="offline"><div>Sem internet no momento.<br><button onclick="location.reload()">Tentar de novo</button></div></div>
+<iframe id="app" title="Ativação / Geo" allow="geolocation; clipboard-write"
+  src="https://script.google.com/macros/s/AKfycby89Me3ctvESC74R9tihYxJnisIW08kJaU38ou4VHnu0THpWvOsvD_IEFhaC3OJnIgWKg/exec"></iframe>
+<script>
+  document.getElementById('app').addEventListener('load', function () {
+    var c = document.getElementById('carregando'); c.style.opacity = 0; setTimeout(function(){ c.remove(); }, 300);
+  });
+  if (!navigator.onLine) document.getElementById('offline').style.display = 'flex';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
