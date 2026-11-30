@@ -1231,7 +1231,7 @@ checkUpdate();
 // Só o Master edita a empresa. O vendedor lê a empresa dele e grava só o próprio realizado.
 const MASTER_EMAILS = ['thiagoawsjc@gmail.com'];
 const IA_KEY = 'minhas-metas-ia-chave';
-const IA_ENABLED = false; // leitura de imagens por IA: pronta, mas desligada até o Thiago pedir
+const IA_ENABLED = true; // leitura de imagens por IA (ligada na 1.15 a pedido do Thiago)
 const myEmail = () => (Cloud.get().email || '').trim().toLowerCase();
 const isMaster = () => Cloud.loggedIn() && MASTER_EMAILS.includes(myEmail());
 // Desde a 1.14 o gestor também fica sem empresa (sem metas nem resultados) até se cadastrar como vendedor de uma empresa
