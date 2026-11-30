@@ -1257,7 +1257,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.20';
+const APP_VERSION = '1.21';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1271,7 +1271,7 @@ document.addEventListener('click', async (e) => {
   $('#upd').textContent = 'Atualizando…';
   try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (er) {}
   try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch (er) {}
-  location.reload();
+  location.replace(location.pathname + '?v=' + Date.now());
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 checkUpdate();
