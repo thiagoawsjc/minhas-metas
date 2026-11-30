@@ -1257,7 +1257,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.21';
+const APP_VERSION = '1.22';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1575,7 +1575,7 @@ function empresaTab() {
   h += EDIT.sellers.map((s, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px;align-items:flex-start"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
     <input class="txt" data-sn="${i}" value="${esc(s.name || '')}" placeholder="Nome" style="font-weight:700;margin:0"><input class="txt" data-se="${i}" type="email" inputmode="email" autocapitalize="off" value="${esc(s.email)}" placeholder="email@exemplo.com" style="margin:0"></div>
     <button class="link r" data-a="srm" data-v="${i}" style="font-size:1.2em;padding-top:10px">✕</button></div>`).join('') || '<p class="sub">Nenhum vendedor ainda.</p>';
-  h += `<label class="f" style="margin-top:10px">Nome</label><input class="txt" id="sname" placeholder="Ex.: Ana"><label class="f">E-mail</label><input class="txt" id="semail" type="email" inputmode="email" autocapitalize="off" placeholder="ana@email.com">
+  h += `<label class="f" style="margin-top:10px">Nome</label><input class="txt" id="sname" placeholder="Ex.: Ana"><label class="f">E-mail (opcional)</label><input class="txt" id="semail" type="email" inputmode="email" autocapitalize="off" placeholder="em branco = código automático">
     <div class="btns" style="margin-top:8px"><button class="btn" data-a="sadd">+ Adicionar vendedor</button></div></div>`;
   h += `<div class="card"><h3>Dados e meta do vendedor em ${monthName(ym)}</h3><p class="sub">Escolha o vendedor para ajustar o nome e a meta dele em cada indicador. Em branco, ele usa a meta padrão (em cinza).</p>`;
   if (!EDIT.sellers.length || !S.indicators.length) h += '<p class="sub">Cadastre vendedores e indicadores primeiro.</p>';
@@ -1646,8 +1646,18 @@ async function changeSellerEmail(i, inp) {
     toast('E-mail trocado'); render();
   } catch (e) { toast('Não foi possível trocar: ' + (e.code ? friendly(e) : e.message)); inp.value = old; inp.disabled = false; }
 }
+// Vendedor sem e-mail: gera um código a partir do nome e da empresa (ex.: ana.silva@marba). Ele entra escolhendo o nome.
+function sellerCode(name) {
+  const sl = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const w = sl(name), co = sl(S.companyName || 'empresa').join('') || 'empresa';
+  const base = w.length > 1 ? `${w[0]}.${w[w.length - 1]}` : (w[0] || 'vendedor');
+  let id = `${base}@${co}`, k = 2;
+  while (EDIT.sellers.some((s) => s.email === id)) id = `${base}${k++}@${co}`;
+  return id;
+}
 function addSeller() {
-  const name = $('#sname').value.trim(), email = $('#semail').value.trim().toLowerCase();
+  const name = $('#sname').value.trim(); let email = $('#semail').value.trim().toLowerCase();
+  if (!email) { if (!name) { toast('Digite o nome do vendedor'); $('#sname').focus(); return; } email = sellerCode(name); }
   if (!email.includes('@') || email.includes('/') || email.includes(' ')) { toast('Digite um e-mail válido'); $('#semail').focus(); return; }
   if (EDIT.sellers.some((s) => s.email === email)) { toast('Esse e-mail já está na lista'); return; }
   EDIT.sellers.push({ email, name }); saveCompanySoon(); render();
