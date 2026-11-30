@@ -531,18 +531,20 @@ function metas() {
   return h;
 }
 function indicadoresCard(m) {
-  let h = `<div class="card"><h3>Indicadores e metas de ${monthName(ym)}</h3><p class="sub">Digite a meta do mês embaixo de cada indicador (salva sozinha). Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>`;
+  const who = EDIT ? EDIT.sellers.find((x) => x.email === EDIT.sgSel) : null;
+  let h = `<div class="card"><h3>Indicadores e metas de ${monthName(ym)}</h3>` + (EDIT ? sellerPicker() + (who ? `<p class="sub">Metas só de <b>${esc(who.name || who.email)}</b>. Em branco, usa a meta padrão (em cinza).</p>` : '<p class="sub">Meta padrão: vale para todos os vendedores que não têm meta própria.</p>') : '') + `<p class="sub">Digite a meta do mês embaixo de cada indicador (salva sozinha). Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>`;
   S.indicators.forEach((ind, i) => {
     h += `<div class="row" style="padding:10px 0 2px"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div><div class="sub" style="margin:0;${ind.levels?.length ? 'color:var(--primary);font-weight:700' : ''}">💰 ${ind.levels?.length ? 'Comissão: ' + esc(Comm.summary(ind.levels, ind.type)) : 'Sem comissão'}</div></div>
       <button class="link" data-a="up" data-v="${i}" ${i ? '' : 'disabled style="opacity:.3"'}>▲</button><button class="link" data-a="down" data-v="${i}" ${i < S.indicators.length - 1 ? '' : 'disabled style="opacity:.3"'}>▼</button>
       <button class="link" data-a="edit" data-v="${ind.id}">Editar</button><button class="link r" data-a="del" data-v="${ind.id}">Excluir</button></div>
-      <div class="row" style="padding:0 0 8px 52px;gap:8px"><span class="sub" style="margin:0;white-space:nowrap">Meta do mês:</span><input class="num" inputmode="decimal" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0" style="flex:1"></div>`;
+      <div class="row" style="padding:0 0 8px 52px;gap:8px"><span class="sub" style="margin:0;white-space:nowrap">Meta do mês:</span>${who ? sellerGoalInput(who.email, ind, m, 'flex:1') : `<input class="num" inputmode="decimal" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0" style="flex:1">`}</div>`;
   });
   if (!S.indicators.length) h += '<p class="muted">Nenhum indicador ainda. Toque em + Adicionar indicador.</p>';
   const prev = S.months[ymKey(addMonths(ym, -1))];
   return h + '<div class="btns"><button class="btn" data-a="add">+ Adicionar indicador</button>' + (prev && Object.keys(prev.goals).length ? '<button class="btn o" data-a="copygoals">Copiar metas do mês anterior</button>' : '') + '</div></div>';
 }
 afterRender[2] = () => {
+  wireSellerGoals();
   const m = month(ym);
   document.querySelectorAll('input[data-goal]').forEach((inp) => inp.addEventListener('input', () => {
     const v = parseNumber(inp.value); if (v == null) delete m.goals[inp.dataset.goal]; else m.goals[inp.dataset.goal] = v; save();
@@ -1202,7 +1204,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.14';
+const APP_VERSION = '1.15';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1518,37 +1520,55 @@ function empresaTab() {
   h += EDIT.sellers.map((s, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="b">${esc(s.name || s.email)}</div><div class="sub" style="margin:0">${esc(s.email)}</div></div><button class="link r" data-a="srm" data-v="${i}" style="font-size:1.2em">✕</button></div>`).join('') || '<p class="sub">Nenhum vendedor ainda.</p>';
   h += `<label class="f" style="margin-top:10px">Nome</label><input class="txt" id="sname" placeholder="Ex.: Ana"><label class="f">E-mail</label><input class="txt" id="semail" type="email" inputmode="email" autocapitalize="off" placeholder="ana@email.com">
     <div class="btns" style="margin-top:8px"><button class="btn" data-a="sadd">+ Adicionar vendedor</button></div></div>`;
-  h += `<div class="card"><h3>Meta de cada vendedor em ${monthName(ym)}</h3><p class="sub">Escolha o vendedor e digite a meta dele em cada indicador. Em branco, ele usa a meta padrão da aba Metas (mostrada em cinza).</p>`;
+  h += `<div class="card"><h3>Dados e meta do vendedor em ${monthName(ym)}</h3><p class="sub">Escolha o vendedor para ajustar o nome e a meta dele em cada indicador. Em branco, ele usa a meta padrão (em cinza).</p>`;
   if (!EDIT.sellers.length || !S.indicators.length) h += '<p class="sub">Cadastre vendedores e indicadores primeiro.</p>';
-  if (!EDIT.sellers.some((s) => s.email === EDIT.sgSel)) EDIT.sgSel = EDIT.sellers[0]?.email;
-  if (EDIT.sellers.length && S.indicators.length) {
-    h += `<label class="f">Vendedor</label><select class="txt" id="sgsel" style="width:100%;padding:10px;font-size:1em">${EDIT.sellers.map((s) => {
-      const n = Object.keys(EDIT.sellerGoals[k]?.[s.email] || {}).length;
-      return `<option value="${esc(s.email)}" ${s.email === EDIT.sgSel ? 'selected' : ''}>${esc(s.name || s.email)}${s.name ? ' · ' + esc(s.email) : ''}${n ? ` (${n} meta${n > 1 ? 's' : ''} própria${n > 1 ? 's' : ''})` : ''}</option>`;
-    }).join('')}</select>`;
-  }
-  for (const s of EDIT.sellers.filter((x) => x.email === EDIT.sgSel)) {
-    h += `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="b">${esc(s.name || s.email)}</div>`;
-    for (const ind of S.indicators) {
-      const v = EDIT.sellerGoals[k]?.[s.email]?.[ind.id], def = m.goals[ind.id];
-      h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${esc(ind.name)}</span><input class="num" inputmode="decimal" style="max-width:150px" data-sg="${esc(s.email)}" data-ind="${ind.id}" value="${esc(fmtIn(v))}" placeholder="${esc(def != null ? fmtIn(def) : '—')}"></div>`;
+  else {
+    h += sellerPicker();
+    const idx = EDIT.sellers.findIndex((x) => x.email === EDIT.sgSel), s = EDIT.sellers[idx];
+    if (s) {
+      h += `<label class="f">Nome</label><input class="txt" id="sgname" data-i="${idx}" value="${esc(s.name || '')}" placeholder="Nome do vendedor"><p class="sub" style="margin:4px 0 8px">E-mail: ${esc(s.email)}</p>`;
+      for (const ind of S.indicators) h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${esc(ind.name)}</span>${sellerGoalInput(s.email, ind, m, 'max-width:150px')}</div>`;
+    } else {
+      for (const ind of S.indicators) h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${esc(ind.name)}</span><input class="num" inputmode="decimal" style="max-width:150px" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0"></div>`;
     }
-    h += '</div>';
   }
   h += '</div>';
   if (IA_ENABLED) h += iaCard();
   return h + '<div class="footer">Painel Master · Minhas Metas</div>';
 }
 afterRender[5] = () => {
+  wireSellerGoals();
+  const m = month(ym);
+  document.querySelectorAll('input[data-goal]').forEach((inp) => inp.addEventListener('input', () => {
+    const v = parseNumber(inp.value); if (v == null) delete m.goals[inp.dataset.goal]; else m.goals[inp.dataset.goal] = v; save();
+  }));
+  const nm = $('#sgname'); if (nm) nm.addEventListener('input', () => { EDIT.sellers[+nm.dataset.i].name = nm.value.trim(); saveCompanySoon(); });
+  const kk = $('#iakey'); if (kk) kk.addEventListener('change', () => { try { localStorage.setItem(IA_KEY, kk.value.trim()); } catch (e) {} toast('Chave guardada neste navegador'); });
+};
+// Caixa para escolher o vendedor (abas Empresa e Metas do Painel Master). '' = meta padrão
+function sellerPicker() {
+  if (!EDIT) return '';
+  if (EDIT.sgSel && !EDIT.sellers.some((x) => x.email === EDIT.sgSel)) EDIT.sgSel = '';
+  const k = ymKey(ym);
+  return `<label class="f">Vendedor</label><select class="txt" id="sgsel" style="width:100%;padding:10px;font-size:1em;margin-bottom:8px"><option value="">Meta padrão (todos os vendedores)</option>${EDIT.sellers.map((x) => {
+    const n = Object.keys(EDIT.sellerGoals[k]?.[x.email] || {}).length;
+    return `<option value="${esc(x.email)}" ${x.email === EDIT.sgSel ? 'selected' : ''}>${esc(x.name || x.email)}${x.name ? ' · ' + esc(x.email) : ''}${n ? ` (${n} meta${n > 1 ? 's' : ''} própria${n > 1 ? 's' : ''})` : ''}</option>`;
+  }).join('')}</select>`;
+}
+function sellerGoalInput(email, ind, m, style) {
+  const v = EDIT.sellerGoals[ymKey(ym)]?.[email]?.[ind.id], def = m.goals[ind.id];
+  return `<input class="num" inputmode="decimal" style="${style}" data-sg="${esc(email)}" data-ind="${ind.id}" value="${esc(fmtIn(v))}" placeholder="${esc(def != null ? fmtIn(def) : '—')}">`;
+}
+function wireSellerGoals() {
   const sel = $('#sgsel'); if (sel) sel.addEventListener('change', () => { EDIT.sgSel = sel.value; render(); });
   document.querySelectorAll('[data-sg]').forEach((inp) => inp.addEventListener('input', () => {
     const k = ymKey(ym), e = inp.dataset.sg, id = inp.dataset.ind, v = parseNumber(inp.value);
     const g = ((EDIT.sellerGoals[k] ||= {})[e] ||= {});
     if (v == null) delete g[id]; else g[id] = v;
+    if (!Object.keys(g).length) delete EDIT.sellerGoals[k][e];
     saveCompanySoon();
   }));
-  const kk = $('#iakey'); if (kk) kk.addEventListener('change', () => { try { localStorage.setItem(IA_KEY, kk.value.trim()); } catch (e) {} toast('Chave guardada neste navegador'); });
-};
+}
 function addSeller() {
   const name = $('#sname').value.trim(), email = $('#semail').value.trim().toLowerCase();
   if (!email.includes('@') || email.includes('/') || email.includes(' ')) { toast('Digite um e-mail válido'); $('#semail').focus(); return; }
