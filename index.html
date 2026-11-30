@@ -46,6 +46,11 @@ h3{margin:0 0 2px;font-size:1.13em}
 .btn.r{border-color:#D32F2F;color:#D32F2F;background:transparent}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .pill{display:inline-block;border-radius:12px;padding:4px 10px;font-weight:700;font-size:.87em;white-space:nowrap}
+.lamp{position:relative;padding:5px 13px;border-radius:999px;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--lc) 55%,#fff) 0%,var(--lc) 55%,color-mix(in srgb,var(--lc) 70%,#000) 100%);
+  box-shadow:0 0 8px 2px color-mix(in srgb,var(--lc) 65%,transparent),0 0 18px 4px color-mix(in srgb,var(--lc) 35%,transparent),inset 0 -3px 5px rgba(0,0,0,.28),inset 0 2px 3px rgba(255,255,255,.45);
+  border:1px solid color-mix(in srgb,var(--lc) 70%,#000)}
+.lamp::before{content:'';position:absolute;left:18%;right:18%;top:2px;height:42%;border-radius:999px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0));pointer-events:none}
 .bar{height:12px;border-radius:6px;background:var(--track);overflow:hidden}
 .bar>div{height:100%;border-radius:6px}
 .bar.s{height:6px}.bar.xs{height:5px}

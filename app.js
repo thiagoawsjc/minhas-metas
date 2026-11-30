@@ -150,6 +150,8 @@ function iconHtml(ind, cls, placeholder) {
   if (placeholder) return `<div class="ico ${cls} ph">${esc(ind.name.trim().slice(0, 1).toUpperCase())}</div>`;
   return '';
 }
+// Selo de % com cara de lâmpada acesa (3D, com brilho em volta)
+const lamp = (txt, bg) => `<span class="pill lamp" style="--lc:${bg};color:${contrastOn(fromCss(bg))}">${esc(txt)}</span>`;
 const pill = (txt, bg) => `<span class="pill" style="background:${bg};color:${contrastOn(fromCss(bg))}">${esc(txt)}</span>`;
 const bar = (pct, color, cls = '') => `<div class="bar ${cls}"><div style="width:${Math.min(Math.max(pct, 0), 100)}%;background:${color}"></div></div>`;
 const row = (l, v, opts = {}) => `<div class="row"><span class="l">${esc(l)}</span><span class="v ${opts.b ? 'b' : ''}" style="${opts.c ? 'color:' + opts.c : ''}">${esc(v)}</span></div>`;
@@ -447,11 +449,12 @@ function sortSelector() {
 
 function indicatorCard(ind, r, m) {
   const col = bandColor(r.pct);
-  let h = `<div class="card"><div class="top">${iconHtml(ind, '', false)}<span class="n">${esc(ind.name)}</span>${r.goal > 0 ? pill(fmtPct(r.pct), col) : pill('sem meta', toCss(S.palette.textSecondary))}</div>
+  let h = `<div class="card"><div class="top">${iconHtml(ind, '', false)}<span class="n">${esc(ind.name)}</span>${r.goal > 0 ? lamp(fmtPct(r.pct), col) : pill('sem meta', toCss(S.palette.textSecondary))}</div>
   <div style="height:8px"></div>${bar(r.pct, col)}<div style="height:8px"></div>`;
   if (r.goal <= 0) return h + '<p class="sub">Defina a meta deste mês na aba Metas.</p>' + row('Realizado', fmtVal(r.done, ind.type)) + '</div>';
   h += row('Meta do mês', fmtVal(r.goal, ind.type)) + row('Realizado', fmtVal(r.done, ind.type), { b: 1, c: col });
   h += r.missing > 0 ? row('Falta', fmtVal(r.missing, ind.type)) : row('Acima da meta', fmtVal(-r.missing, ind.type), { b: 1, c: bandColor(1000) });
+  h += row('Meta dia original', fmtVal(r.dailyOriginal, ind.type));
   h += commissionBox(ind, r);
   h += '<div class="goalbox">';
   if (r.missing <= 0) h += `<div class="b" style="font-size:1.2em;color:${bandColor(1000)}">Meta batida! ✓</div>`;
@@ -461,7 +464,7 @@ function indicatorCard(ind, r, m) {
     if (e.dailyNeeded != null && e.remainingDays > 0) h += `<p class="sub" style="margin:4px 0 0">Para bater até o último dia útil do mês:</p><div class="big">${fmtVal(e.dailyNeeded, ind.type)}</div><p class="sub">pelos próximos ${e.remainingDays} ${e.remainingDays === 1 ? 'dia útil' : 'dias úteis'}</p>`;
     else h += `<p class="sub">Ainda faltam ${fmtVal(r.missing, ind.type)}.</p>`;
   } else h += `<p class="sub" style="margin:0">Meta dia para bater em ${r.goalDays} dias úteis</p><div class="big">${fmtVal(r.dailyNeeded, ind.type)}</div><p class="sub" style="margin:0">pelos próximos ${r.remainingDays} ${r.remainingDays === 1 ? 'dia útil' : 'dias úteis'}</p>`;
-  h += '</div>' + row('Meta dia original', fmtVal(r.dailyOriginal, ind.type));
+  h += '</div>';
   if (r.dailyAverage > 0) {
     const pp = r.projection / r.goal * 100;
     h += row('Média diária realizada', fmtVal(r.dailyAverage, ind.type)) + row('Projeção no fim do mês', `${fmtVal(r.projection, ind.type)} (${fmtPct(pp)})`, { c: bandColor(pp) });
@@ -1207,7 +1210,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.18';
+const APP_VERSION = '1.19';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
