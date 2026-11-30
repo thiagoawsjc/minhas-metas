@@ -876,7 +876,10 @@ function modal(title, body, actions) {
     b.onclick = () => { if (fn && fn(sh) === false) return; closeModal(); };
     act.appendChild(b);
   }
-  ov.addEventListener('click', (e) => { if (e.target === ov) closeModal(); });
+  // Só fecha se o clique começar e terminar no fundo (selecionar texto e soltar fora da caixa não fecha)
+  let downOnBg = false;
+  ov.addEventListener('pointerdown', (e) => { downOnBg = e.target === ov; });
+  ov.addEventListener('click', (e) => { if (e.target === ov && downOnBg && !ov.dataset.lock) closeModal(); downOnBg = false; });
   document.body.appendChild(ov);
   return sh;
 }
@@ -1166,7 +1169,7 @@ async function doLogin(create) {
   modal('Esta conta já tem dados', `<p>Este aparelho também tem metas e lançamentos. O que você quer fazer?</p><p class="sub">• Usar os da conta: o que está neste aparelho é substituído.<br>• Usar os deste aparelho: os dados da conta são substituídos.</p>`,
     [['Usar os deste aparelho', 'o', () => { Cloud.set({ dirty: true }); setTimeout(() => { leaveLogin(); pushNow(); }); }],
      ['Usar os da conta', '', () => { applyRemote(remote); setTimeout(leaveLogin); }]]);
-  document.querySelector('.overlay').onclick = null;
+  document.querySelector('.overlay').dataset.lock = '1';
 }
 async function doForgot() {
   const email = $('#lemail').value.trim();
@@ -1204,7 +1207,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.17';
+const APP_VERSION = '1.18';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
