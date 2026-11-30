@@ -1,6 +1,6 @@
 {
- "versionCode": 15,
- "versionName": "1.13",
- "url": "https://thiagoawsjc.github.io/minhas-metas/android/Minhas%20Metas%20vers%C3%A3o%201.13.apk",
- "notas": "Comissão e metas por vendedor na planilha de metas; aba Comissão para os vendedores."
+ "versionCode": 16,
+ "versionName": "1.14",
+ "url": "https://thiagoawsjc.github.io/minhas-metas/android/Minhas%20Metas%20vers%C3%A3o%201.14.apk",
+ "notas": "Gestor fica sem empresa até se cadastrar em uma; meta de cada vendedor no Painel Master."
 }

@@ -797,7 +797,7 @@ function dayHistory(k) {
 // ======================================================= CORES
 function cores() {
   const p = S.palette;
-  if (LOCKED()) return contaCard() + `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><b>${Math.round(S.fontScale * 100)}%</b><button class="btn o" data-a="font" data-v="1">A+</button></div></div>` + `<div class="footer">Minhas Metas · versão web ${APP_VERSION}</div>`;
+  if (LOCKED()) return contaCard() + masterCard() + `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><b>${Math.round(S.fontScale * 100)}%</b><button class="btn o" data-a="font" data-v="1">A+</button></div></div>` + `<div class="footer">Minhas Metas · versão web ${APP_VERSION}</div>`;
   let h = (EDIT ? '' : contaCard() + masterCard()) + `<div class="card"><h3>Empresa</h3><p class="sub">O logo e o nome aparecem no topo do app.</p><div class="row" style="gap:12px;margin-top:8px">` +
     (S.companyLogo ? `<img data-a="logo" src="data:image/png;base64,${S.companyLogo}" alt="Logo" style="height:64px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line);cursor:pointer">`
       : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
@@ -1028,7 +1028,7 @@ const Cloud = {
     return { updatedAt: Number(doc.fields?.updatedAt?.integerValue || 0), data: o };
   },
   async push(state) {
-    if (!isMaster()) {
+    if (true) { // todas as contas, inclusive a do gestor, gravam só o próprio realizado na empresa
       if (accMode() !== 'seller') return;
       const stamp = await Company.saveSeller(Cloud.get().cid, myEmail(), sellerData(state));
       Cloud.set({ lastSynced: stamp, lastSyncTime: stamp, dirty: false }); return;
@@ -1070,7 +1070,7 @@ function syncedText() {
 function setSync(s) { syncStatus = s; const el = $('#syncst'); if (el) el.textContent = s; }
 async function pushNow() {
   if (!Cloud.loggedIn() || EDIT) return null;
-  if (!isMaster() && accMode() !== 'seller') return null;
+  if (accMode() !== 'seller') return null;
   clearTimeout(pushT);
   setSync('Enviando…');
   try { await Cloud.push(S); setSync(syncedText()); return null; }
@@ -1086,7 +1086,7 @@ async function syncFromCloud(force) {
   checkUpdate();
   setSync('Verificando…');
   try {
-    if (!isMaster()) {
+    if (true) {
       if (Cloud.get().dirty && accMode() === 'seller') { const er = await pushNow(); if (er) return; }
       const mode = await resolveMode();
       if (mode === 'waiting') { if (!onLogin) waitingScreen(); return; }
@@ -1146,7 +1146,7 @@ async function doLogin(create) {
   lbusy(true); lmsg(create ? 'Criando conta…' : 'Entrando…');
   try { create ? await Cloud.signUp(email, pass) : await Cloud.signIn(email, pass); }
   catch (e) { lbusy(false); return lmsg(friendly(e), true); }
-  if (!isMaster()) {
+  if (true) {
     try {
       const mode = await resolveMode();
       if (mode === 'waiting') { lbusy(false); waitingScreen(); return; }
@@ -1202,7 +1202,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.13';
+const APP_VERSION = '1.14';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1232,7 +1232,8 @@ const IA_KEY = 'minhas-metas-ia-chave';
 const IA_ENABLED = false; // leitura de imagens por IA: pronta, mas desligada até o Thiago pedir
 const myEmail = () => (Cloud.get().email || '').trim().toLowerCase();
 const isMaster = () => Cloud.loggedIn() && MASTER_EMAILS.includes(myEmail());
-const accMode = () => (isMaster() ? 'personal' : (Cloud.get().mode || 'waiting'));
+// Desde a 1.14 o gestor também fica sem empresa (sem metas nem resultados) até se cadastrar como vendedor de uma empresa
+const accMode = () => { const m = Cloud.get().mode || 'waiting'; return m === 'personal' ? 'waiting' : m; };
 const LOCKED = () => !EDIT && Cloud.loggedIn() && accMode() === 'seller';
 let EDIT = null, SELF = null, editT = null, editStatus = '';
 const SELLER_PREFS = ['fontScale', 'sortMode', 'historyOrder', 'collapsed', 'cardOrder'];
@@ -1366,7 +1367,6 @@ function sellerData(state) {
 }
 // Descobre o modo da conta: personal (Master), seller (vendedor de uma empresa) ou waiting (sem empresa)
 async function resolveMode() {
-  if (isMaster()) { Cloud.set({ mode: 'personal', cid: null }); return 'personal'; }
   const cid = await Company.find(myEmail());
   Cloud.set({ mode: cid ? 'seller' : 'waiting', cid });
   return cid ? 'seller' : 'waiting';
@@ -1381,6 +1381,15 @@ function waitingScreen() {
   onLogin = true; closeModal();
   S = freshState(); applyTheme();
   document.body.classList.add('login');
+  if (isMaster()) {
+    // Gestor sem empresa: nada de metas nem resultados, só o Painel Master
+    $('#content').innerHTML = `<div class="loginbox" style="max-width:640px"><div style="height:40px"></div><h1 style="text-align:center;color:var(--primary);margin:6px 0">Minhas Metas</h1>
+      <div class="card"><h3>👑 Sem empresa vinculada</h3><p>Você entrou como <b>${esc(myEmail())}</b>, o gestor do app. Esta conta ainda não está em nenhuma empresa, por isso não aparecem metas nem resultados.</p>
+      <p class="sub">Para usar o app como vendedor, abra uma empresa abaixo e adicione o seu e-mail em Vendedores. Depois toque em "Verificar de novo".</p><p class="sub" id="lmsg" style="min-height:1.2em"></p>
+      <button class="btn o" style="width:100%;margin-top:8px" data-a="waitcheck">Verificar de novo</button><button class="btn g" style="width:100%;margin-top:8px" data-a="waitout">Sair</button></div>${masterCard()}</div>`;
+    masterCompanies();
+    return;
+  }
   $('#content').innerHTML = `<div class="loginbox"><div style="height:40px"></div><h1 style="text-align:center;color:var(--primary);margin:6px 0">Minhas Metas</h1>
     <div class="card"><h3>Escolha a sua empresa</h3><p>Você entrou como <b>${esc(myEmail())}</b>. Para usar o app, peça acesso à empresa em que você trabalha.</p>
     <div id="wbody"><p class="sub">Carregando empresas…</p></div><p class="sub" id="lmsg" style="min-height:1.2em"></p>
@@ -1414,7 +1423,7 @@ async function waitCheck() {
   lmsg('Verificando…');
   try {
     const mode = await resolveMode();
-    if (mode === 'waiting') return lmsg('Ainda não cadastrado. Fale com o gestor.', true);
+    if (mode === 'waiting') return lmsg(isMaster() ? 'Seu e-mail ainda não está em nenhuma empresa.' : 'Ainda não cadastrado. Fale com o gestor.', true);
     const r = mode === 'seller' ? await pullSeller() : await Cloud.pull();
     if (r) applyRemote(r);
     leaveLogin(); toast(mode === 'seller' ? 'Acesso liberado!' : 'Bem-vindo!');
@@ -1454,6 +1463,7 @@ async function openCompany(cid) {
     SELF = S;
     S = normalize({ ...c.raw, icons: imgs.icons, companyLogo: imgs.logo });
     EDIT = { cid, sellers: (c.raw.sellers || []).map((x) => ({ email: x.email, name: x.name || '' })), sellerGoals: c.raw.sellerGoals || {}, hashes: imgs.hashes, read: null };
+    onLogin = false; document.body.classList.remove('login');
     editStatus = 'Tudo salvo'; tab = 5; render(); $('#main').scrollTop = 0;
   } catch (e) { toast('Não foi possível abrir: ' + friendly(e)); }
 }
@@ -1473,7 +1483,21 @@ async function pushCompany() {
 function saveCompanySoon() { if (!EDIT) return; EDIT.dirty = true; setEditStatus('Alterações pendentes…'); clearTimeout(editT); editT = setTimeout(pushCompany, 1500); }
 async function closeCompany() {
   if (EDIT.dirty) { const err = await pushCompany(); if (err) { modal('Não foi possível salvar', `<p>${esc(friendly(err))}</p>`, [['Tentar de novo', '', () => { closeCompany(); }], ['Sair sem salvar', 'r', () => { EDIT.dirty = false; closeCompany(); }]]); return; } }
-  S = SELF; SELF = null; EDIT = null; tab = 4; render(); $('#main').scrollTop = 0;
+  S = SELF; SELF = null; EDIT = null; masterBack();
+}
+// Volta do modo de edição: o gestor pode ter entrado ou saído de uma empresa como vendedor
+async function masterBack(msg) {
+  tab = 4;
+  try {
+    if (Cloud.get().dirty && accMode() === 'seller') await pushNow();
+    const mode = await resolveMode();
+    const r = mode === 'seller' ? await pullSeller() : null;
+    if (!r) { waitingScreen(); if (msg) toast(msg); return; }
+    applyRemote(r);
+  } catch (e) { toast('Não foi possível verificar a empresa: ' + friendly(e)); }
+  if (accMode() !== 'seller') { waitingScreen(); return; }
+  onLogin = false; document.body.classList.remove('login'); render(); $('#main').scrollTop = 0; setSync(syncedText());
+  if (msg) toast(msg);
 }
 function newCompany() {
   const sh = modal('Nova empresa', '<label class="f">Nome da empresa</label><input class="txt" id="ncname" placeholder="Ex.: Loja Centro">', [['Cancelar', 'o', null], ['Criar', '', (sh) => {
@@ -1494,9 +1518,16 @@ function empresaTab() {
   h += EDIT.sellers.map((s, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="b">${esc(s.name || s.email)}</div><div class="sub" style="margin:0">${esc(s.email)}</div></div><button class="link r" data-a="srm" data-v="${i}" style="font-size:1.2em">✕</button></div>`).join('') || '<p class="sub">Nenhum vendedor ainda.</p>';
   h += `<label class="f" style="margin-top:10px">Nome</label><input class="txt" id="sname" placeholder="Ex.: Ana"><label class="f">E-mail</label><input class="txt" id="semail" type="email" inputmode="email" autocapitalize="off" placeholder="ana@email.com">
     <div class="btns" style="margin-top:8px"><button class="btn" data-a="sadd">+ Adicionar vendedor</button></div></div>`;
-  h += `<div class="card"><h3>Metas por vendedor em ${monthName(ym)}</h3><p class="sub">Em branco, o vendedor usa a meta padrão da aba Metas (mostrada em cinza).</p>`;
+  h += `<div class="card"><h3>Meta de cada vendedor em ${monthName(ym)}</h3><p class="sub">Escolha o vendedor e digite a meta dele em cada indicador. Em branco, ele usa a meta padrão da aba Metas (mostrada em cinza).</p>`;
   if (!EDIT.sellers.length || !S.indicators.length) h += '<p class="sub">Cadastre vendedores e indicadores primeiro.</p>';
-  for (const s of EDIT.sellers) {
+  if (!EDIT.sellers.some((s) => s.email === EDIT.sgSel)) EDIT.sgSel = EDIT.sellers[0]?.email;
+  if (EDIT.sellers.length && S.indicators.length) {
+    h += `<label class="f">Vendedor</label><select class="txt" id="sgsel" style="width:100%;padding:10px;font-size:1em">${EDIT.sellers.map((s) => {
+      const n = Object.keys(EDIT.sellerGoals[k]?.[s.email] || {}).length;
+      return `<option value="${esc(s.email)}" ${s.email === EDIT.sgSel ? 'selected' : ''}>${esc(s.name || s.email)}${s.name ? ' · ' + esc(s.email) : ''}${n ? ` (${n} meta${n > 1 ? 's' : ''} própria${n > 1 ? 's' : ''})` : ''}</option>`;
+    }).join('')}</select>`;
+  }
+  for (const s of EDIT.sellers.filter((x) => x.email === EDIT.sgSel)) {
     h += `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="b">${esc(s.name || s.email)}</div>`;
     for (const ind of S.indicators) {
       const v = EDIT.sellerGoals[k]?.[s.email]?.[ind.id], def = m.goals[ind.id];
@@ -1509,6 +1540,7 @@ function empresaTab() {
   return h + '<div class="footer">Painel Master · Minhas Metas</div>';
 }
 afterRender[5] = () => {
+  const sel = $('#sgsel'); if (sel) sel.addEventListener('change', () => { EDIT.sgSel = sel.value; render(); });
   document.querySelectorAll('[data-sg]').forEach((inp) => inp.addEventListener('input', () => {
     const k = ymKey(ym), e = inp.dataset.sg, id = inp.dataset.ind, v = parseNumber(inp.value);
     const g = ((EDIT.sellerGoals[k] ||= {})[e] ||= {});
@@ -1521,7 +1553,6 @@ function addSeller() {
   const name = $('#sname').value.trim(), email = $('#semail').value.trim().toLowerCase();
   if (!email.includes('@') || email.includes('/') || email.includes(' ')) { toast('Digite um e-mail válido'); $('#semail').focus(); return; }
   if (EDIT.sellers.some((s) => s.email === email)) { toast('Esse e-mail já está na lista'); return; }
-  if (MASTER_EMAILS.includes(email)) { toast('Esse é o e-mail do gestor'); return; }
   EDIT.sellers.push({ email, name }); saveCompanySoon(); render();
   Company.dropRequest(email).catch(() => {});
 }
@@ -1647,7 +1678,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'medit') openCompany(v);
   else if (a === 'mclose') closeCompany();
   else if (a === 'mdel') modal('Excluir empresa', `<p>Excluir <b>${esc(S.companyName)}</b>? Os vendedores perdem o acesso e o realizado deles nesta empresa é apagado. Não dá para desfazer.</p>`, [['Cancelar', 'o', null], ['Excluir', 'r', () => {
-    const cid = EDIT.cid; EDIT.dirty = false; Company.remove(cid).then(() => { S = SELF; SELF = null; EDIT = null; tab = 4; render(); toast('Empresa excluída'); }).catch((er) => toast('Erro: ' + friendly(er)));
+    const cid = EDIT.cid; EDIT.dirty = false; Company.remove(cid).then(() => { S = SELF; SELF = null; EDIT = null; masterBack('Empresa excluída'); }).catch((er) => toast('Erro: ' + friendly(er)));
   }]]);
   else if (a === 'sadd') addSeller();
   else if (a === 'srm') { const s = EDIT.sellers[+v]; modal('Remover vendedor', `<p>Remover ${esc(s.name || s.email)}? Ele perde o acesso a esta empresa.</p>`, [['Cancelar', 'o', null], ['Remover', 'r', () => { EDIT.sellers.splice(+v, 1); saveCompanySoon(); render(); }]]); }
