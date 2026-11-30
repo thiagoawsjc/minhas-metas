@@ -521,7 +521,7 @@ function dayDialog(d) {
 // ======================================================= METAS
 function metas() {
   const m = month(ym);
-  let h = indicadoresCard(m);
+  let h = indicadoresCard(m) + commissionCard();
   h += `<div class="card"><h3>Importar/Exportar metas e comissão</h3><p class="sub">Exporte as metas de todos os meses para uma planilha .xlsx, edite no Excel e importe de volta. Colunas: Mês (AAAA-MM), Indicador, Tipo, Meta. A aba Comissão traz os níveis de comissão de cada indicador (a partir de % da meta, ganho e forma do ganho). Indicador com nome novo é criado na importação. A planilha é a mesma do app Android.</p>
   <div class="btns"><button class="btn" data-a="xlsout">Exportar Excel</button><button class="btn o" data-a="xlsin">Importar Excel</button></div></div>`;
   // calendário
@@ -560,7 +560,7 @@ function indicatorDialog(existing) {
   const body = `<label class="f">Nome do indicador</label><input class="txt" id="indname" value="${esc(existing?.name ?? '')}" placeholder="Ex.: Faturamento, Clientes novos, Ticket médio">
     <label class="f" style="margin-top:14px">Tipo de valor</label><div id="types"></div>
     <label class="f" style="margin-top:14px">Meta de ${monthName(ym)}</label><input class="num" inputmode="decimal" id="indgoal" value="${esc(fmtIn(existing ? month(ym).goals[existing.id] : null))}" placeholder="0">
-    <h3 style="margin-top:18px">Comissão</h3><p class="sub">Quanto você ganha ao atingir cada % da meta. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Em cada nível, escolha se o ganho é valor fixo (R$), percentual (%) ou pelo realizado. Deixe sem níveis se este indicador não paga comissão.</p>
+    <h3 style="margin-top:18px">Comissão</h3>${EDIT ? '<p class="sub"><b>Vale igual para todos os vendedores da empresa.</b></p>' : ''}<p class="sub">Quanto você ganha ao atingir cada % da meta. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Em cada nível, escolha se o ganho é valor fixo (R$), percentual (%) ou pelo realizado. Deixe sem níveis se este indicador não paga comissão.</p>
     <div id="clevels"></div><button class="btn o" data-x="addlv" style="margin-top:6px">+ Adicionar nível</button>` +
     (existing ? `<label class="f" style="margin-top:14px">Ícone</label><div class="row">${iconHtml(existing, 'lg', true)}<button class="btn o" data-x="pick">${iconSrc(existing.id) ? 'Trocar imagem' : 'Escolher imagem'}</button>${iconSrc(existing.id) ? '<button class="btn r" data-x="rm">Remover</button>' : ''}</div>` : '');
   const sh = modal(existing ? 'Editar indicador' : 'Novo indicador', body, [
@@ -574,21 +574,55 @@ function indicatorDialog(existing) {
       save(); render();
     }],
   ]);
-  const lvBox = $('#clevels', sh);
-  const paintLv = () => {
-    lvBox.innerHTML = lv.map((l, i) => `<div style="padding:6px 0"><div class="row" style="gap:6px"><span style="margin:0">${i + 1}º nível: a partir de</span><input class="num" inputmode="decimal" data-lp="${i}" value="${esc(fmtIn(l.pct))}" placeholder="100" style="flex:1;min-width:0"><span style="margin:0">% da meta</span><button class="link r" data-x="rmlv" data-i="${i}" style="font-size:1.2em">✕</button></div>
-      <div class="row" style="gap:6px;margin-top:4px"><span style="margin:0">ganho</span><input class="num" inputmode="decimal" data-lv="${i}" value="${esc(fmtIn(l.value))}" placeholder="0" style="flex:1;min-width:0"><span class="seg">${Comm.unitLabels(type).map((t, u) => `<button data-x="unit" data-i="${i}" data-u="${u}" class="${l.unit === u ? 'on' : ''}">${t}</button>`).join('')}</span></div></div>`).join('');
-  };
-  paintLv();
-  lvBox.addEventListener('input', (e) => { const t = e.target; const v = parseNumber(t.value); if (t.dataset.lp != null && v != null) lv[+t.dataset.lp].pct = v; if (t.dataset.lv != null) lv[+t.dataset.lv].value = v ?? 0; });
-  lvBox.addEventListener('click', (e) => { const t = e.target.closest('[data-x=rmlv]'); if (t) { lv.splice(+t.dataset.i, 1); paintLv(); } const u = e.target.closest('[data-x=unit]'); if (u) { lv[+u.dataset.i].unit = +u.dataset.u; paintLv(); } });
-  sh.querySelector('[data-x=addlv]').addEventListener('click', () => { const last = lv.reduce((a, l) => (!a || l.pct > a.pct ? l : a), null); lv.push({ pct: last ? last.pct + 10 : 100, value: last ? last.value : 0, unit: last ? last.unit : 0 }); paintLv(); });
+  const paintLv = levelsEditor($('#clevels', sh), lv, () => type);
+  sh.querySelector('[data-x=addlv]').addEventListener('click', () => { addLevel(lv); paintLv(); });
   const paint = () => { $('#types', sh).innerHTML = Object.entries(TYPES).filter(([k]) => k !== 'PERCENTUAL').map(([k, l]) => `<div class="opt ${k === type ? 'sel' : ''}" data-t="${k}">${k === type ? '◉' : '○'}&nbsp; ${l}</div>`).join(''); };
   paint();
   $('#types', sh).addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) { type = t.dataset.t; paint(); paintLv(); } });
   sh.querySelector('[data-x=pick]')?.addEventListener('click', () => { closeModal(); pickIcon(existing.id); });
   sh.querySelector('[data-x=rm]')?.addEventListener('click', () => { delete S.icons[existing.id]; save(); closeModal(); render(); });
   if (!existing) setTimeout(() => $('#indname', sh).focus(), 50);
+}
+
+// Editor de níveis de comissão (usado no indicador e na comissão em massa)
+function addLevel(lv) { const last = lv.reduce((a, l) => (!a || l.pct > a.pct ? l : a), null); lv.push({ pct: last ? last.pct + 10 : 100, value: last ? last.value : 0, unit: last ? last.unit : 0 }); }
+function levelsEditor(box, lv, typeOf) {
+  const paint = () => {
+    const type = typeOf();
+    box.innerHTML = lv.map((l, i) => `<div style="padding:6px 0"><div class="row" style="gap:6px"><span style="margin:0">${i + 1}º nível: a partir de</span><input class="num" inputmode="decimal" data-lp="${i}" value="${esc(fmtIn(l.pct))}" placeholder="100" style="flex:1;min-width:0"><span style="margin:0">% da meta</span><button class="link r" data-x="rmlv" data-i="${i}" style="font-size:1.2em">✕</button></div>
+      <div class="row" style="gap:6px;margin-top:4px"><span style="margin:0">ganho</span><input class="num" inputmode="decimal" data-lv="${i}" value="${esc(fmtIn(l.value))}" placeholder="0" style="flex:1;min-width:0"><span class="seg">${Comm.unitLabels(type).map((t, u) => `<button data-x="unit" data-i="${i}" data-u="${u}" class="${l.unit === u ? 'on' : ''}">${t}</button>`).join('')}</span></div></div>`).join('') || '<p class="sub" style="margin:4px 0">Sem comissão</p>';
+  };
+  paint();
+  box.addEventListener('input', (e) => { const t = e.target; const v = parseNumber(t.value); if (t.dataset.lp != null && v != null) lv[+t.dataset.lp].pct = v; if (t.dataset.lv != null) lv[+t.dataset.lv].value = v ?? 0; });
+  box.addEventListener('click', (e) => { const t = e.target.closest('[data-x=rmlv]'); if (t) { lv.splice(+t.dataset.i, 1); paint(); } const u = e.target.closest('[data-x=unit]'); if (u) { lv[+u.dataset.i].unit = +u.dataset.u; paint(); } });
+  return paint;
+}
+// Comissão em massa: uma tela com a regra de todos os indicadores; vale igual para todos os vendedores da empresa
+function commissionCard() {
+  if (!EDIT || !S.indicators.length) return '';
+  return `<div class="card"><h3>💰 Comissão da empresa</h3><p class="sub">A comissão é <b>uma só para todos os vendedores</b> desta empresa (a meta é que é individual). Configure aqui a regra de todos os indicadores de uma vez.</p>` +
+    S.indicators.map((ind) => `<div class="sub" style="margin:2px 0"><b>${esc(ind.name)}:</b> ${ind.levels?.length ? esc(Comm.summary(ind.levels, ind.type)) : 'sem comissão'}</div>`).join('') +
+    '<div class="btns" style="margin-top:8px"><button class="btn" data-a="commall">Configurar comissão de todos</button></div></div>';
+}
+function commissionAllDialog() {
+  const work = S.indicators.map((ind) => ({ ind, lv: (ind.levels || []).map((l) => ({ ...l })) }));
+  const body = '<p class="sub">Vale igual para todos os vendedores desta empresa. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Deixe sem níveis o indicador que não paga comissão.</p>' +
+    work.map((w, i) => `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><div class="b">${esc(w.ind.name)}</div><div data-box="${i}"></div>
+      <div class="btns" style="margin-top:4px"><button class="btn o" data-x="add" data-i="${i}">+ Nível</button>${i === 0 && work.length > 1 ? '<button class="btn o" data-x="copy">Usar esta regra em todos</button>' : ''}</div></div>`).join('');
+  const sh = modal('💰 Comissão de todos', body, [
+    ['Cancelar', 'o', null],
+    ['Salvar', '', () => {
+      for (const w of work) { delete w.ind.commMode; delete w.ind.commPct; w.ind.levels = w.lv.filter((l) => l.pct > 0).sort((a, b) => a.pct - b.pct); }
+      save(); render(); toast('Comissão salva para todos os vendedores');
+    }],
+  ]);
+  const painters = work.map((w, i) => levelsEditor(sh.querySelector(`[data-box="${i}"]`), w.lv, () => w.ind.type));
+  sh.querySelectorAll('[data-x=add]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.i; addLevel(work[i].lv); painters[i](); }));
+  sh.querySelector('[data-x=copy]')?.addEventListener('click', () => {
+    const src = work[0].lv;
+    work.forEach((w, i) => { if (!i) return; w.lv.splice(0, w.lv.length, ...src.map((l) => ({ ...l, unit: l.unit < Comm.unitLabels(w.ind.type).length ? l.unit : 0 }))); painters[i](); });
+    toast('Regra copiada para todos os indicadores');
+  });
 }
 
 function pickFile(accept, cb) {
@@ -938,6 +972,7 @@ document.addEventListener('click', (e) => {
     case 'up': { const i = +v; if (i > 0) { S.indicators.splice(i - 1, 0, S.indicators.splice(i, 1)[0]); save(); render(); } break; }
     case 'down': { const i = +v; if (i < S.indicators.length - 1) { S.indicators.splice(i + 1, 0, S.indicators.splice(i, 1)[0]); save(); render(); } break; }
     case 'edit': indicatorDialog(S.indicators.find((x) => x.id === v)); break;
+    case 'commall': commissionAllDialog(); break;
     case 'add': indicatorDialog(null); break;
     case 'icon': pickIcon(v); break;
     case 'logo': pickLogo(); break;
@@ -1257,7 +1292,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.22';
+const APP_VERSION = '1.23';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
