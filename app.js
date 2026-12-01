@@ -322,7 +322,7 @@ function painel() {
   h += '<div class="btns" style="margin:0 0 10px"><button class="btn" style="width:100%" data-a="dash">📤 Compartilhar dashboard</button></div>';
   h += sortSelector();
   const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
-  h += metasTable(list) + commRulesTable(list);
+  h += metasTable(list);
   return h;
 }
 
@@ -341,15 +341,11 @@ function commTotals(list) {
 }
 function metasTable(list) {
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
-  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>💰</th></tr>`;
+  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th></tr>`;
   for (const [ind, r] of list) {
-    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct);
-    const cm = c ? `<b style="color:${c.level ? ok : t2}">${esc(c.level ? c.nowText : Comm.gainText(c.top, ind.type).replace(' das vendas', '').replace(' por unidade', '/un'))}</b>` : '—';
-    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${cm}</td></tr>`;
+    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td></tr>`;
   }
-  const tot = commTotals(list);
-  if (tot.length) h += `<tr class="tot"><td class="nm" colspan="4">Comissão ganha no mês</td><td colspan="2" style="text-align:right;color:${ok}">${tot.map((x) => `${x.now} de ${x.max}`).join('<br>')}</td></tr>`;
-  return h + `</table></div>${tot.length ? '<p class="sub" style="margin:8px 0 0">💰 = comissão do indicador. Fica verde quando você atinge o nível; cinza mostra quanto vale ao bater.</p>' : ''}</div>`;
+  return h + '</table></div></div>';
 }
 function commRulesTable(list) {
   const withL = list.filter(([ind]) => ind.levels?.length); if (!withL.length) return '';
@@ -1393,7 +1389,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.33';
+const APP_VERSION = '1.34';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
