@@ -242,6 +242,9 @@ function applyTheme() {
   document.querySelector('meta[name=theme-color]').content = '#11161D';
 }
 
+const NAVKEY = 'minhas-metas-tela';
+function saveNav() { try { sessionStorage.setItem(NAVKEY, JSON.stringify({ tab, ym: ymKey(ym), cid: EDIT?.cid || null, sc: $('#main')?.scrollTop || 0 })); } catch (e) {} }
+function readNav() { try { return JSON.parse(sessionStorage.getItem(NAVKEY) || 'null'); } catch (e) { return null; } }
 function render() {
   if (!visibleTabs().includes(tab)) tab = visibleTabs()[0];
   applyTheme();
@@ -260,6 +263,7 @@ function render() {
   c.innerHTML = [painel, lancar, metas, historico, cores, empresaTab, comissaoTab][tab]();
   setupCollapse(c);
   afterRender[tab]?.();
+  if (!onLogin) saveNav();
 }
 const afterRender = {};
 
@@ -1522,7 +1526,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.50';
+const APP_VERSION = '1.51';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2066,8 +2070,16 @@ document.addEventListener('click', (e) => {
 
 // ======================================================= início
 load();
+const NAV0 = readNav();
 if (!Cloud.loggedIn()) loginScreen();
 else if (accMode() === 'waiting') { waitingScreen(); waitCheck(); }
-else { render(); syncFromCloud(); }
+else {
+  // ao atualizar a página (puxar para baixo), volta para a mesma tela, mês e posição
+  if (NAV0) { try { ym = parseYm(NAV0.ym); } catch (e) {} tab = +NAV0.tab || 0; }
+  if (NAV0?.cid && isMaster()) {
+    openCompany(NAV0.cid).then(() => { if (EDIT) { if (visibleTabs().includes(+NAV0.tab)) tab = +NAV0.tab; render(); $('#main').scrollTop = NAV0.sc || 0; } });
+  } else { render(); if (NAV0) requestAnimationFrame(() => { $('#main').scrollTop = NAV0.sc || 0; }); syncFromCloud(); }
+}
+let navScT; document.getElementById('main')?.addEventListener('scroll', () => { clearTimeout(navScT); navScT = setTimeout(() => { if (!onLogin) saveNav(); }, 300); }, { passive: true });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
