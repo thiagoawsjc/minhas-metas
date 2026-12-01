@@ -631,7 +631,7 @@ function lancar() {
   for (const d of days) {
     const isToday = isCur && d === t.d; const isWork = work.has(d); const vals = m.actuals[d] || {}; const has = Object.keys(vals).length > 0;
     const open = has || isToday || openDays.has(d);
-    h += `<div class="card day ${isToday ? 'today' : ''}" style="padding:10px 14px"><div class="top" data-a="dayt" data-v="${d}" style="cursor:pointer"><span class="b" style="font-size:1.07em;${isWork ? '' : 'color:var(--text2)'}">${dayLabel(ym, d)}</span>${isToday ? pill('hoje', toCss(S.palette.primary)) : ''}${isWork ? '' : '<span class="sub" style="margin:0">não útil</span>'}<span style="flex:1"></span><span class="b dst" data-st="${d}" style="color:var(--primary);font-size:.87em">${open ? '' : '+ lançar'}</span></div>`;
+    h += `<div class="card day ${isToday ? 'today' : ''}" style="padding:10px 14px"><div class="top" data-a="dayt" data-v="${d}" style="cursor:pointer"><span class="b" style="font-size:1.07em;${isWork ? '' : 'color:var(--text2)'}">${dayLabel(ym, d)}</span>${isToday ? pill('hoje', toCss(S.palette.primary)) : ''}${isWork ? '' : '<span class="sub" style="margin:0">não útil</span>'}${daySum(m, d)}<span style="flex:1"></span><span class="b dst" data-st="${d}" style="color:var(--primary);font-size:.87em">${open ? '' : '+ lançar'}</span></div>`;
     if (open) {
       for (const ind of S.indicators) h += editLine(ind, vals[ind.id], dayTarget(ind, m, d), d);
       if (has) h += `<div style="text-align:right;margin-top:6px"><button class="link r" data-a="dayclear" data-v="${d}">Limpar dia</button></div>`;
@@ -643,6 +643,12 @@ function lancar() {
 
 // Lançar venda: edição direto no cartão do dia (salva ao sair do campo)
 const openDays = new Set();
+function daySum(m, d) {
+  const vals = m.actuals[d]; if (!vals) return '';
+  let hit = 0, miss = 0;
+  for (const ind of S.indicators) { const v = vals[ind.id]; if (v == null) continue; const tg = dayTarget(ind, m, d); if (tg == null) continue; if (tg <= 0 || v >= tg) hit++; else miss++; }
+  return hit + miss ? `<span class="csum"><i style="--fc:#22C55E">✓ ${hit}</i><i style="--fc:#F87171">✗ ${miss}</i></span>` : '';
+}
 function editLine(ind, v, target, d) {
   let st = '';
   if (v != null && target != null) { const pct = target > 0 ? v / target * 100 : 100; st = pill(((target <= 0 || v >= target) ? '✓ ' : '✗ ') + (target > 0 ? fmtPct(pct) : 'batida'), bandColor(pct)); }
@@ -999,7 +1005,7 @@ function historico() {
   for (const [mym, , rs, avg] of withAvg) {
     const g = rs.filter((x) => x[1].goal > 0).map((x) => x[1].pct), cnt = [g.filter((p) => p >= 100).length, g.filter((p) => p >= 95 && p < 100).length, g.filter((p) => p >= 90 && p < 95).length, g.filter((p) => p < 90).length];
     const FX = [['100%', '#22C55E'], ['95%', '#A3E635'], ['90%', '#FBBF24'], ['< 90%', '#F87171']];
-    h += `<div class="card"><div class="top"><span class="n">${monthName(mym)}</span><span class="sub" style="margin:0">${g.length} metas</span></div>
+    h += `<div class="card"><div class="top"><span class="n">${monthName(mym)}</span><span class="sub" style="margin:0">${g.length} metas</span><span class="csum">${FX.map(([l, c], i) => `<i style="--fc:${c}" title="${l}">${cnt[i]}</i>`).join('')}</span></div>
       <div class="hfx">${FX.map(([l, c], i) => `<div style="--fc:${c}"><b>${cnt[i]}</b><span>${l}</span></div>`).join('')}</div><div style="height:6px"></div>`;
     h += '<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th></tr>';
     for (const [ind, r] of sorted(rs, S.sortMode))
@@ -1516,7 +1522,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.49';
+const APP_VERSION = '1.50';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
