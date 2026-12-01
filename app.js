@@ -135,6 +135,7 @@ function normalize(o) {
   s.fontFamily = FONTS.includes(o.fontFamily) ? o.fontFamily : 'Inter';
   s.logoPos = ['left', 'center', 'right'].includes(o.logoPos) ? o.logoPos : 'center';
   s.logoSize = Math.min(180, Math.max(48, Number(o.logoSize) || 96));
+  s.navStyle = ['1', '2', '3', '4'].includes(String(o.navStyle)) ? String(o.navStyle) : '4';
   s.pulse = Math.min(10, Math.max(0, o.pulse == null ? 6 : Math.round(Number(o.pulse)) || 0));
   s.companyColor = (o.companyColor | 0) || 0;
   s.cardOrder = (o.cardOrder && typeof o.cardOrder === 'object') ? JSON.parse(JSON.stringify(o.cardOrder)) : {};
@@ -165,6 +166,27 @@ let ym = nowYm();
 let tab = 0;
 let showAllDays = false;
 const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config'], ['🏢', 'Empresa'], ['💰', 'Comissão']];
+// Ícones do menu de baixo (4 estilos escolhidos no Painel Master → Config)
+const NAV_KEYS = ['painel', 'lancar', 'metas', 'historico', 'config', 'empresa', 'comissao'];
+const NAV_L = {
+  painel: '<rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
+  lancar: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  historico: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/>',
+  config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  empresa: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-4h6v4M8 7h2M14 7h2M8 11h2M14 11h2"/>',
+  comissao: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3.1 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6M12 6v2M12 16v2"/>',
+  dash: '<path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M12 3v12M7 8l5-5 5 5"/>',
+};
+const NAV_E = { painel: '📊', lancar: '✍️', metas: '🎯', historico: '🗓️', config: '⚙️', empresa: '🏢', comissao: '💰', dash: '📤' };
+const NAV_C = { painel: '#22D3EE,#0EA5E9', lancar: '#34D399,#059669', metas: '#F87171,#DC2626', historico: '#A78BFA,#7C3AED', config: '#94A3B8,#475569', empresa: '#60A5FA,#2563EB', comissao: '#FBBF24,#D97706', dash: '#F472B6,#DB2777' };
+const NAV_STYLES = [['1', 'Linha fina'], ['2', 'Preenchido'], ['3', 'Emoji colorido'], ['4', 'Quadrados coloridos']];
+function navIcon(key) {
+  const st = String(S.navStyle || '4'), svg = `<svg viewBox="0 0 24 24">${NAV_L[key]}</svg>`;
+  if (st === '3') return `<span class="i ne">${NAV_E[key]}</span>`;
+  if (st === '4') return `<span class="i nsq" style="background:linear-gradient(135deg,${NAV_C[key]})">${svg}</span>`;
+  return `<span class="i nsv">${svg}</span>`;
+}
 const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? (isMaster() ? [0, 1, 6, 3, 4] : [0, 1, 6, 3]) : [0, 1, 2, 3, 4]);
 // "Quanto menor, melhor" (ex.: inadimplência): % = meta ÷ realizado; falta = quanto passou do limite
 const invertResult = (r) => ({ ...r, pct: r.goal <= 0 ? 0 : r.done > 0 ? Math.min(r.goal / r.done * 100, 999) : 999, missing: Math.max(r.done - r.goal, 0), dailyNeeded: null, dailyOriginal: null, projection: null });
@@ -228,7 +250,8 @@ function render() {
   $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="syncnow" title="Sincronizar" aria-label="Sincronizar">⟳</button>' : ''}${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now"><span data-a="now">${monthName(ym)}</span></div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
-  $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('') + (EDIT || !S.indicators.length ? '' : '<button data-a="dash"><span class="i">📤</span>Dashboard</button>');
+  $('#nav').className = 'ns' + String(S.navStyle || '4');
+  $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}">${navIcon(NAV_KEYS[k])}${TABS[k][1]}</button>`).join('') + (EDIT || !S.indicators.length ? '' : `<button data-a="dash">${navIcon('dash')}Dashboard</button>`);
   const c = $('#content');
   c.innerHTML = [painel, lancar, metas, historico, cores, empresaTab, comissaoTab][tab]();
   setupCollapse(c);
@@ -956,6 +979,7 @@ function cores() {
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
     <div class="row" style="margin-top:12px"><span style="flex:1">Posição do logo</span><span class="seg">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([k, l]) => `<button data-a="logopos" data-v="${k}" class="${S.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="row" style="margin-top:8px"><span style="flex:1">Tamanho do logo</span><button class="btn o" data-a="logosize" data-v="-12">−</button><b style="min-width:52px;text-align:center">${S.logoSize}px</b><button class="btn o" data-a="logosize" data-v="12">+</button></div>
+    <label class="f" style="margin-top:12px">Ícones do menu de baixo</label><div class="seg" style="flex-wrap:wrap">${NAV_STYLES.map(([k, l]) => `<button data-a="navstyle" data-v="${k}" class="${String(S.navStyle || '4') === k ? 'on' : ''}">${k} · ${l}</button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Intensidade do pulso</label><div class="row"><input type="range" id="pulse" min="0" max="10" step="1" value="${S.pulse ?? 6}" style="flex:1;accent-color:var(--primary)"><b id="pulsev" style="min-width:96px;text-align:right">${PULSE_NAMES[S.pulse ?? 6]}</b></div><p class="sub" style="margin:2px 0 0">Vale para o mês no topo e para as metas abaixo de 100% no Painel.</p>
     <label class="f" style="margin-top:12px">Fonte do app</label><p class="sub">Vale para todas as telas desta empresa.</p>
     <div class="fontgrid">${FONTS.map((f) => `<button data-a="fontfam" data-v="${f}" class="${S.fontFamily === f ? 'on' : ''}" style="font-family:'${f}',sans-serif"><b>${f}</b><small>${FONT_INFO[f][0]}</small><span>Metas 12.570 · 81,4%</span></button>`).join('')}</div>
@@ -1112,6 +1136,7 @@ document.addEventListener('click', (e) => {
     case 'compsize': S.companySize = Math.min(36, Math.max(10, S.companySize + +v)); save(); render(); break;
     case 'logorm': S.companyLogo = null; save(); render(); break;
     case 'banner': pickBanner(); break;
+    case 'navstyle': S.navStyle = v; save(); render(); break;
     case 'fontfam': S.fontFamily = v; save(); render(); break;
     case 'bannerrm': S.companyBanner = null; save(); render(); break;
     case 'logopos': S.logoPos = v; save(); render(); break;
@@ -1437,7 +1462,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.43';
+const APP_VERSION = '1.44';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
