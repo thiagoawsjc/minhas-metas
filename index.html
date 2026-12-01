@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Minhas Metas</title>
 <meta name="description" content="Acompanhamento de metas e vendas">
-<meta name="theme-color" content="#1B5E20">
+<meta name="theme-color" content="#11161D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,12 +13,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--primary:#1B5E20;--on-primary:#fff;--bg:#F1F5F1;--card:#fff;--text:#1C1C1C;--text2:#666;--fs:1;--line:rgba(0,0,0,.08);--track:rgba(0,0,0,.1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:calc(15px*var(--fs));display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
-header{background:var(--primary);color:var(--on-primary);padding:calc(10px + env(safe-area-inset-top)) 16px 12px;flex:none}
+body{background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:calc(15px*var(--fs));display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+header{background:linear-gradient(180deg,#151B23,#11161D);color:var(--text);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 12px;flex:none}
 .toprow{display:flex;align-items:center;gap:6px}
 .toprow .t{flex:1;opacity:.85;font-size:.93em}
 .fbtn{border:1px solid currentColor;border-radius:12px;padding:2px 10px;font-weight:700;background:none;color:inherit;font-size:1em}
@@ -117,7 +118,7 @@ table.mt td{padding:8px 3px;border-bottom:1px solid var(--line);text-align:cente
 table.mt td.nm{text-align:left;font-weight:700;padding-left:6px;white-space:normal;line-height:1.15}
 table.mt .pill{font-size:.9em;padding:3px 7px}
 table.mt tr.tot td{font-weight:800;border:0;background:color-mix(in srgb,var(--primary) 10%,transparent)}
-body.login{background:radial-gradient(1200px 600px at 110% -10%,rgba(0,229,255,.55),transparent 60%),radial-gradient(900px 500px at -20% 110%,rgba(255,200,61,.35),transparent 60%),linear-gradient(160deg,#062a5c 0%,#0a6fd1 50%,#00a6d6 100%) fixed!important}
+body.login{background:radial-gradient(900px 500px at 110% -10%,rgba(34,211,238,.28),transparent 60%),radial-gradient(800px 500px at -20% 110%,rgba(14,165,233,.22),transparent 60%),linear-gradient(160deg,#0B0E12 0%,#11161D 55%,#0E1A22 100%) fixed!important}
 body.login::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%)}
 body.login #content{background:transparent}
 .login .hero{text-align:center;color:#fff;padding:40px 8px 18px;position:relative}
@@ -125,10 +126,20 @@ body.login #content{background:transparent}
 .login .hero .logo img{width:96px;height:96px}
 .login .hero h1{margin:4px 0 6px;font-size:2em;font-weight:800;letter-spacing:.5px;color:#fff;text-shadow:0 0 18px rgba(0,229,255,.5)}
 .login .hero p{margin:0;color:rgba(255,255,255,.8);font-size:.95em}
-.login #entry,.login .loginbox .card{background:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:0 20px 50px rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.login #entry,.login .loginbox .card{background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .login .loginbox>.link{color:#fff}
-.login #lform .btn{background:#0A6FD1;border-color:#0A6FD1;color:#fff}.login #lform .btn.o{background:#fff;color:#0A6FD1}.login #lform .link{color:#0A6FD1}
+
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+header .month button{color:var(--primary)}
+.fbtn{border-color:var(--line)!important}
+.biglogo{width:fit-content;min-width:150px;max-width:320px;height:124px;margin:2px auto 10px;border-radius:26px;background:#fff;display:flex;align-items:center;justify-content:center;padding:14px 22px;box-shadow:0 0 0 1px var(--line),0 10px 36px rgba(34,211,238,.28)}
+.biglogo.sm{width:auto;height:64px;padding:6px 14px;border-radius:16px;max-width:220px;display:table}
+.biglogo img{max-width:276px;max-height:96px;object-fit:contain;display:block}
+.biglogo.sm img{height:52px;max-width:190px}
+.btn{color:#04121A}.btn.o{color:var(--primary)}
+nav{background:#11161D;border-top:1px solid var(--line);box-shadow:none}
+table.mt th{background:transparent!important;color:var(--text2)!important;font-size:.72em!important;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--line);border-radius:0!important}
+input.txt,input.num,select.txt{background:transparent;color:var(--text)}
 </style>
 </head>
 <body>
@@ -137,7 +148,7 @@ body.login #content{background:transparent}
 <main id="main"><div class="wrap" id="content"></div></main>
 <nav id="nav"></nav>
 <input type="file" id="filepick" hidden>
-<script src="xlsx.js?v=1.25"></script>
-<script src="app.js?v=1.25"></script>
+<script src="xlsx.js?v=1.26"></script>
+<script src="app.js?v=1.26"></script>
 </body>
 </html>

@@ -81,6 +81,8 @@ const PRESETS = [
   ['Laranja', [0xFFE65100, 0xFFFFF6EF, 0xFFFFFFFF, 0xFF1C1C1C, 0xFF6F625A]],
   ['Escuro', [0xFF26A69A, 0xFF121212, 0xFF1F1F1F, 0xFFEDEDED, 0xFFA0A0A0]],
 ].map(([n, a]) => [n, { primary: a[0] | 0, background: a[1] | 0, card: a[2] | 0, text: a[3] | 0, textSecondary: a[4] | 0 }]);
+// Tema único do app (Grafite + Ciano), igual para todas as empresas
+const THEME = { primary: 0xFF22D3EE | 0, background: 0xFF0E1116 | 0, card: 0xFF171B22 | 0, text: 0xFFE8EDF3 | 0, textSecondary: 0xFF8B95A3 | 0 };
 const defaultBands = () => [{ min: 0, color: 0xFFD32F2F | 0 }, { min: 70, color: 0xFFF9A825 | 0 }, { min: 90, color: 0xFF7CB342 | 0 }, { min: 100, color: 0xFF2E7D32 | 0 }];
 const SORTS = [['CADASTRO', 'Ordem de cadastro'], ['PCT_DESC', '% da meta: maior → menor'], ['PCT_ASC', '% da meta: menor → maior'], ['REAL_DESC', 'Realizado: maior → menor'], ['REAL_ASC', 'Realizado: menor → maior'], ['FALTA_DESC', 'Falta: maior → menor'], ['FALTA_ASC', 'Falta: menor → maior'], ['NOME', 'Nome (A → Z)']];
 const HIST_ORDERS = ['Mais recente primeiro', 'Mais antigo primeiro', '% médio: maior → menor', '% médio: menor → maior'];
@@ -165,6 +167,7 @@ function sorted(list, mode) {
 
 // ======================================================= tema e esqueleto
 function applyTheme() {
+  S.palette = { ...THEME }; S.companyColor = 0;
   const p = S.palette, r = document.documentElement.style;
   r.setProperty('--primary', toCss(p.primary)); r.setProperty('--on-primary', contrastOn(p.primary));
   r.setProperty('--bg', toCss(p.background)); r.setProperty('--card', toCss(p.card));
@@ -173,16 +176,17 @@ function applyTheme() {
   r.setProperty('--line', dark ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.08)');
   r.setProperty('--track', dark ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.1)');
   r.setProperty('--fs', S.fontScale);
-  document.querySelector('meta[name=theme-color]').content = toCss(p.primary);
+  document.querySelector('meta[name=theme-color]').content = '#11161D';
 }
 
 function render() {
   if (!visibleTabs().includes(tab)) tab = visibleTabs()[0];
   applyTheme();
   const isNow = ymCmp(ym, nowYm()) === 0;
-  const logo = S.companyLogo ? `<img src="data:image/png;base64,${S.companyLogo}" alt="" style="height:calc(30px*min(var(--fs),1.4));max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">` : '';
+  const logo = '';
+  const bigLogo = S.companyLogo ? `<div class="biglogo${tab === 0 ? '' : ' sm'}"><img src="data:image/png;base64,${S.companyLogo}" alt=""></div>` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--on-primary);color:var(--primary)">Sair</button>' : ''}</div>` +
+  $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('');
@@ -874,7 +878,6 @@ function cores() {
       : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
     <label class="f">Nome da empresa</label><input class="txt" id="compname" value="${esc(S.companyName)}" placeholder="Ex.: Minha Empresa Ltda">
-    <div class="row" style="margin-top:12px"><span style="flex:1">Cor do nome</span><label class="swatch" style="background:${toCss(S.companyColor || fromCss(contrastOn(p.primary)))};position:relative;overflow:hidden"><input type="color" id="compcolor" value="${toCss(S.companyColor || fromCss(contrastOn(p.primary))).toLowerCase()}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;border:0"></label>${S.companyColor ? '<button class="btn o" data-a="compcolor0" style="margin-left:8px">Automática</button>' : ''}</div>
     <div class="row" style="margin-top:10px"><span style="flex:1">Tamanho do nome</span><button class="btn o" data-a="compsize" data-v="-2">−</button><b style="min-width:40px;text-align:center">${S.companySize}</b><button class="btn o" data-a="compsize" data-v="2">+</button></div></div>`;
   h += '<div class="card"><h3>Cores do % da meta</h3><p class="sub">Cada faixa vale a partir do % indicado até a próxima faixa. Toque na bolinha para trocar a cor.</p><div id="bands">';
   [...S.bands].sort((a, b) => a.min - b.min).forEach((b) => {
@@ -885,11 +888,6 @@ function cores() {
   });
   h += '</div><p class="sub" style="margin-top:8px">Prévia</p><div class="preview" id="preview"></div>';
   h += '<div class="btns" style="margin-top:10px"><button class="btn" data-a="badd">+ Adicionar faixa</button><button class="btn g" data-a="breset">Restaurar padrão</button></div><p class="sub" style="margin-top:6px">As faixas são salvas enquanto você digita e reordenadas quando você volta a esta tela.</p></div>';
-  h += '<div class="card"><h3>Paleta do app</h3><p class="sub">Escolha um tema pronto ou ajuste cada cor.</p><div class="presets">' +
-    PRESETS.map(([n, pp], i) => `<div data-a="preset" data-v="${i}"><span class="swatch" style="background:${toCss(pp.primary)};width:40px;height:40px;display:block"></span>${n}</div>`).join('') + '</div>';
-  for (const [k, l] of [['primary', 'Cor principal'], ['background', 'Fundo'], ['card', 'Cartões'], ['text', 'Texto'], ['textSecondary', 'Texto secundário']])
-    h += `<label class="row" style="padding:6px 0;cursor:pointer"><span style="flex:1">${l}</span><span class="sub" style="margin:0">${toCss(p[k])}</span><span class="swatch" style="background:${toCss(p[k])};width:32px;height:32px;position:relative;overflow:hidden"><input type="color" data-pal="${k}" value="${toCss(p[k]).toLowerCase()}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;border:0"></span></label>`;
-  h += '</div>';
   h += `<div class="card"><h3>Tamanho da fonte</h3><p class="sub">Também dá para ajustar pelos botões A− e A+ no topo de qualquer tela.</p><div class="stepper"><button class="btn o" data-a="font" data-v="-1">A−</button><span class="val" style="font-size:1.4em;min-width:80px">${Math.round(S.fontScale * 100)}%</span><button class="btn o" data-a="font" data-v="1">A+</button><button class="btn g" data-a="font" data-v="0">Normal</button></div></div>`;
   if (!EDIT) h += `<div class="card"><h3>Backup dos dados</h3><p class="sub">Os dados ficam só neste aparelho. Exporte para guardar uma cópia ou passar para outro aparelho. O backup é o mesmo do app Android: dá para levar os dados de um para o outro.</p>
     <div class="btns"><button class="btn" data-a="bkout">Exportar</button><button class="btn o" data-a="bkcopy">Copiar texto</button><button class="btn o" data-a="bkin">Importar</button></div></div>`;
@@ -1231,9 +1229,8 @@ async function loginScreen() {
   let dir;
   try { dir = await Company.directory(); } catch (e) { $('#entry').innerHTML = `<p class="sub" style="color:#D32F2F">${esc(friendly(e))}</p><button class="btn o" style="width:100%" data-a="entryretry">Tentar de novo</button>`; return; }
   // cor de cada empresa = cor principal cadastrada no Painel Master
-  await Promise.all(dir.map((c) => Company.get(c.cid).then((x) => { const p = x.raw?.palette?.primary; if (typeof p === 'number') c.color = p; }).catch(() => {})));
   if (!onLogin || !$('#entry')) return;
-  $('#entry').innerHTML = `<h3>Empresa</h3>` + (dir.length ? dir.map((c) => `<button class="btn${c.color == null ? ' o' : ''}" style="width:100%;margin-top:8px${c.color != null ? `;background:${toCss(c.color)};border-color:${toCss(c.color)};color:${contrastOn(c.color)};box-shadow:0 4px 14px ${toCss(c.color)}55` : ''}" data-a="entrycomp" data-v="${esc(c.cid)}">${esc(c.name)}</button>`).join('') : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>');
+  $('#entry').innerHTML = `<h3>Empresa</h3>` + (dir.length ? dir.map((c) => `<button class="btn" style="width:100%;margin-top:8px" data-a="entrycomp" data-v="${esc(c.cid)}">${esc(c.name)}</button>`).join('') : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>');
 }
 async function entryCompany(cid) {
   const box = $('#entry'); if (!box) return;
@@ -1326,7 +1323,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.25';
+const APP_VERSION = '1.26';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
