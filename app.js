@@ -1389,7 +1389,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.35';
+const APP_VERSION = '1.36';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });

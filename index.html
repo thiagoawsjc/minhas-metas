@@ -26,9 +26,8 @@ header{background:linear-gradient(180deg,#151B23,#11161D);color:var(--text);bord
 .month{display:flex;align-items:center;margin-top:4px}
 .month button{background:none;border:0;color:inherit;font-size:2em;font-weight:700;padding:0 14px;line-height:1}
 .month .name{flex:1;text-align:center;font-size:1.45em;font-weight:700;cursor:pointer}
-.month .name span{display:inline-block;padding:2px 16px;border-radius:999px;border:1.5px solid rgba(34,211,238,.35);animation:mPulse 2.2s ease-in-out infinite}
-@keyframes mPulse{0%,100%{transform:scale(1);text-shadow:0 0 0 transparent;box-shadow:0 0 0 0 rgba(34,211,238,0)}50%{transform:scale(1.06);text-shadow:0 0 14px rgba(34,211,238,.75);box-shadow:0 0 22px 3px rgba(34,211,238,.45);border-color:rgba(34,211,238,.9)}}
-@media (prefers-reduced-motion:reduce){.month .name span{animation:none}}
+.month .name span{display:inline-block;padding:3px 18px;border-radius:999px;border:2px solid rgba(34,211,238,.4);background:rgba(34,211,238,.06);animation:mPulse 1.4s ease-in-out infinite!important;will-change:transform}
+@keyframes mPulse{0%,100%{transform:scale(1);color:#fff;text-shadow:none;box-shadow:0 0 0 0 rgba(34,211,238,0);border-color:rgba(34,211,238,.35)}50%{transform:scale(1.13);color:#67E8F9;text-shadow:0 0 16px rgba(34,211,238,.95);box-shadow:0 0 28px 6px rgba(34,211,238,.6);border-color:#22D3EE}}
 .hint{text-align:center;font-size:.73em;opacity:.75}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px}
 .wrap{max-width:720px;margin:0 auto}
@@ -172,7 +171,7 @@ button,input,select,textarea{font-family:inherit}
 <main id="main"><div class="wrap" id="content"></div></main>
 <nav id="nav"></nav>
 <input type="file" id="filepick" hidden>
-<script src="xlsx.js?v=1.35"></script>
-<script src="app.js?v=1.35"></script>
+<script src="xlsx.js?v=1.36"></script>
+<script src="app.js?v=1.36"></script>
 </body>
 </html>
