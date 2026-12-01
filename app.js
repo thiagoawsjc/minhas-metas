@@ -215,7 +215,7 @@ function render() {
   $('#hdr').style.backgroundImage = S.companyBanner ? `linear-gradient(rgba(14,17,22,.25),rgba(14,17,22,.88)),url(data:image/jpeg;base64,${S.companyBanner})` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
   $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
-    (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
+    (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now"><span data-a="now">${monthName(ym)}</span></div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('');
   const c = $('#content');
@@ -1389,7 +1389,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.34';
+const APP_VERSION = '1.35';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
