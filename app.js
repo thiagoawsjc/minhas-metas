@@ -598,7 +598,7 @@ function dayLine(ind, v, target) {
 function lancar() {
   const m = month(ym);
   if (!S.indicators.length) return LOCKED() ? '<div class="card"><p>O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>' : '<div class="card"><p>Cadastre indicadores na aba Metas para lançar o realizado.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>';
-  let h = `<div class="row" style="margin-bottom:10px"><span class="l">Toque num dia para lançar o realizado.</span><button class="btn o" data-a="alldays">${showAllDays ? 'Só dias úteis' : 'Todos os dias'}</button></div>`;
+  let h = `<div class="row" style="margin-bottom:10px"><span class="l">Digite o realizado direto no dia. Salva sozinho.</span><button class="btn o" data-a="alldays">${showAllDays ? 'Só dias úteis' : 'Todos os dias'}</button></div>`;
   const work = new Set(m.workDays); const t = today(); const isCur = ymCmp(ym, t) === 0;
   // só hoje e os dias que já passaram (sem dias futuros)
   const lastDay = ymCmp(ym, t) < 0 ? daysIn(ym) : isCur ? t.d : 0;
@@ -606,16 +606,38 @@ function lancar() {
   if (!days.length) h += lastDay ? '<p class="muted">Nenhum dia útil marcado. Ajuste na aba Metas.</p>' : '<p class="muted">Este mês ainda não começou.</p>';
   for (const d of days) {
     const isToday = isCur && d === t.d; const isWork = work.has(d); const vals = m.actuals[d] || {}; const has = Object.keys(vals).length > 0;
-    h += `<div class="card day ${isToday ? 'today' : ''}" data-a="day" data-v="${d}" style="padding:10px 14px"><div class="top"><span class="b" style="font-size:1.07em;${isWork ? '' : 'color:var(--text2)'}">${dayLabel(ym, d)}</span>${isToday ? pill('hoje', toCss(S.palette.primary)) : ''}${isWork ? '' : '<span class="sub" style="margin:0">não útil</span>'}<span style="flex:1"></span><span class="b" style="color:var(--primary);font-size:.87em">${has ? 'editar' : '+ lançar'}</span></div>`;
-    if (has || isToday) for (const ind of S.indicators) {
-      const v = vals[ind.id]; if (v == null && !isToday) continue;
-      h += dayLine(ind, v, ind.inverse ? null : Calc.dailyTargetOn(ym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), d));
+    const open = has || isToday || openDays.has(d);
+    h += `<div class="card day ${isToday ? 'today' : ''}" style="padding:10px 14px"><div class="top" data-a="dayt" data-v="${d}" style="cursor:pointer"><span class="b" style="font-size:1.07em;${isWork ? '' : 'color:var(--text2)'}">${dayLabel(ym, d)}</span>${isToday ? pill('hoje', toCss(S.palette.primary)) : ''}${isWork ? '' : '<span class="sub" style="margin:0">não útil</span>'}<span style="flex:1"></span><span class="b dst" data-st="${d}" style="color:var(--primary);font-size:.87em">${open ? '' : '+ lançar'}</span></div>`;
+    if (open) {
+      for (const ind of S.indicators) h += editLine(ind, vals[ind.id], ind.inverse ? null : Calc.dailyTargetOn(ym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), d), d);
+      if (has) h += `<div style="text-align:right;margin-top:6px"><button class="link r" data-a="dayclear" data-v="${d}">Limpar dia</button></div>`;
     }
     h += '</div>';
   }
   return h;
 }
 
+// Lançar venda: edição direto no cartão do dia (salva ao sair do campo)
+const openDays = new Set();
+function editLine(ind, v, target, d) {
+  let st = '';
+  if (v != null && target != null) { const pct = target > 0 ? v / target * 100 : 100; st = pill(((target <= 0 || v >= target) ? '✓ ' : '✗ ') + (target > 0 ? fmtPct(pct) : 'batida'), bandColor(pct)); }
+  return `<div class="eline"><div class="icn">${iconHtml(ind, 'sm', true)}<div style="min-width:0"><div class="n">${esc(ind.name)}</div><div class="sub" style="margin:0">Meta dia: <b style="color:var(--primary)">${target != null ? fmtVal(target, ind.type) : '—'}</b> <span data-pl="${d}_${ind.id}">${st}</span></div></div></div>
+    <input class="num ein" inputmode="decimal" data-ed="${d}" data-id="${ind.id}" value="${esc(fmtIn(v))}" placeholder="0"></div>`;
+}
+afterRender[1] = () => {
+  document.querySelectorAll('input[data-ed]').forEach((inp) => {
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('input[data-ed]')]; const nx = all[all.indexOf(inp) + 1]; nx ? nx.focus() : inp.blur(); } });
+    inp.addEventListener('change', () => {
+      const m = month(ym), d = +inp.dataset.ed, id = inp.dataset.id, v = parseNumber(inp.value);
+      const map = { ...(m.actuals[d] || {}) }; if (v == null) delete map[id]; else map[id] = v;
+      if (Object.keys(map).length) m.actuals[d] = map; else delete m.actuals[d];
+      save(); inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 900);
+      const ind = S.indicators.find((x) => x.id === id), pl = document.querySelector(`[data-pl="${d}_${id}"]`);
+      if (ind && pl) { const tg = ind.inverse ? null : Calc.dailyTargetOn(ym, m.workDays, m.daysBefore, m.goals[id] ?? 0, actualsFor(m, id), d); pl.innerHTML = v != null && tg != null ? pill(((tg <= 0 || v >= tg) ? '✓ ' : '✗ ') + (tg > 0 ? fmtPct(v / tg * 100) : 'batida'), bandColor(tg > 0 ? v / tg * 100 : 100)) : ''; }
+    });
+  });
+};
 function dayDialog(d) {
   const m = month(ym); const cur = m.actuals[d] || {};
   const body = S.indicators.map((ind) => `<label class="f" style="display:flex;align-items:center;gap:8px;margin-top:12px">${iconHtml(ind, 'md', true)}<span>${esc(ind.name)} · ${TYPES[ind.type]}</span></label><input class="num" inputmode="decimal" data-id="${ind.id}" value="${esc(fmtIn(cur[ind.id]))}" placeholder="0">`).join('') +
@@ -1102,6 +1124,8 @@ document.addEventListener('click', (e) => {
     case 'horder': choose('Ordenar meses', HIST_ORDERS, S.historyOrder, (i) => { S.historyOrder = i; save(); render(); }); break;
     case 'alldays': showAllDays = !showAllDays; render(); break;
     case 'day': dayDialog(+v); break;
+    case 'dayt': { const d = +v; if (openDays.has(d)) openDays.delete(d); else openDays.add(d); render(); break; }
+    case 'dayclear': modal('Limpar dia', `<p>Apagar tudo o que foi lançado em <b>${esc(dayLabel(ym, +v))}</b>?</p>`, [['Cancelar', 'o', null], ['Limpar', 'r', () => { delete month(ym).actuals[+v]; save(); render(); }]]); break;
     case 'copysg': case 'copysgall': {
       const pk = ymKey(addMonths(ym, -1)), k = ymKey(ym), pg = EDIT.sellerGoals[pk] || {}, who = a === 'copysg' ? EDIT.sgSel : null;
       const msg = who ? `<p>As metas de <b>${esc(monthName(ym))}</b> deste vendedor vão ficar iguais às de <b>${esc(monthName(addMonths(ym, -1)))}</b>.</p>` : `<p>As metas de <b>${esc(monthName(ym))}</b> de todos os vendedores (e a meta padrão) vão ficar iguais às de <b>${esc(monthName(addMonths(ym, -1)))}</b>.</p><p class="sub">O que já estiver preenchido em ${esc(monthName(ym))} será substituído.</p>`;
@@ -1462,7 +1486,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.44';
+const APP_VERSION = '1.45';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
