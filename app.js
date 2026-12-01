@@ -268,7 +268,7 @@ function render() {
 const afterRender = {};
 
 // Recolher / expandir cada quadro
-function cardKey(card) { const f = card.firstElementChild; const t = f && (f.matches('h3,.n,.b') ? f : f.querySelector('h3,.n,.b')) || f; return tab + ':' + ((t?.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 40) + (tab === 1 ? '/' + ym.m : ''); }
+function cardKey(card) { const f = card.firstElementChild; const t = f && (f.matches('h3,.n,.b') ? f : f.querySelector('h3,.n,.b')) || f; const tc = t ? (() => { const x = t.cloneNode(true); x.querySelectorAll('.csum').forEach((e) => e.remove()); return x.textContent; })() : ''; return tab + ':' + (tc || '').replace(/\s+/g, ' ').trim().slice(0, 40) + (tab === 1 ? '/' + ym.m : ''); }
 function setupCollapse(c) {
   let cards = [...c.querySelectorAll(':scope > .card')].filter((cd) => cd.firstElementChild && cd.children.length >= 2);
   for (const card of cards) card.dataset.key = cardKey(card);
@@ -346,7 +346,8 @@ function comissaoTab() {
   const withC = list.filter(([ind, r]) => Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct));
   if (!withC.length) return '<div class="card"><h3>💰 Comissão</h3><p class="sub">O gestor ainda não cadastrou comissão para os seus indicadores.</p></div>';
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
-  let h = `<div class="card"><h3>💰 Minha comissão em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
+  const tot0 = commTotals(list);
+  let h = `<div class="card"><h3>💰 Minha comissão${tot0.length ? `<span class="csum">${tot0.map((x) => `<i style="--fc:#22C55E">${x.now}</i>`).join('')}</span>` : ''}</h3><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
   for (const [ind, r] of withC) {
     const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct);
     h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? ok : t2}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
@@ -1526,7 +1527,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.51';
+const APP_VERSION = '1.52';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
