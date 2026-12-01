@@ -139,6 +139,9 @@ body.login #content{background:transparent}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 header .month button{color:var(--primary)}
 .fbtn{border-color:var(--line)!important}
+.mlogo{width:64px;height:44px;flex:none;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#0E1116;font-weight:800;font-size:1.2em;padding:3px}.mlogo img{max-width:100%;max-height:100%;object-fit:contain}
+.fbtn.spin1{animation:spin1 .8s linear infinite}@keyframes spin1{to{transform:rotate(360deg)}}
+.toprow .fbtn{margin-left:4px}
 .biglogo{width:fit-content;max-width:90%;margin:2px auto 10px;border-radius:calc(var(--lh)*.22);background:#fff;display:flex;align-items:center;justify-content:center;padding:calc(var(--lh)*.14) calc(var(--lh)*.22);box-shadow:0 0 0 1px var(--line),0 10px 36px rgba(34,211,238,.28)}
 .biglogo.pos-left{margin-left:0}.biglogo.pos-right{margin-right:0}
 .biglogo img{height:var(--lh);max-width:100%;object-fit:contain;display:block}
@@ -176,7 +179,7 @@ button,input,select,textarea{font-family:inherit}
 <main id="main"><div class="wrap" id="content"></div></main>
 <nav id="nav"></nav>
 <input type="file" id="filepick" hidden>
-<script src="xlsx.js?v=1.38"></script>
-<script src="app.js?v=1.38"></script>
+<script src="xlsx.js?v=1.39"></script>
+<script src="app.js?v=1.39"></script>
 </body>
 </html>

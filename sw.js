@@ -1,5 +1,5 @@
 // Funciona offline: guarda os arquivos do app no aparelho.
-const CACHE = 'minhas-metas-v1.38';
+const CACHE = 'minhas-metas-v1.39';
 const FILES = ['./', 'index.html', 'app.js', 'xlsx.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

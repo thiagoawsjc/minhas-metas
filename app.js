@@ -164,7 +164,7 @@ let ym = nowYm();
 let tab = 0;
 let showAllDays = false;
 const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config'], ['🏢', 'Empresa'], ['💰', 'Comissão']];
-const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? [0, 1, 6, 3, 4] : [0, 1, 2, 3, 4]);
+const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? (isMaster() ? [0, 1, 6, 3, 4] : [0, 1, 6, 3]) : [0, 1, 2, 3, 4]);
 // "Quanto menor, melhor" (ex.: inadimplência): % = meta ÷ realizado; falta = quanto passou do limite
 const invertResult = (r) => ({ ...r, pct: r.goal <= 0 ? 0 : r.done > 0 ? Math.min(r.goal / r.done * 100, 999) : 999, missing: Math.max(r.done - r.goal, 0), dailyNeeded: null, dailyOriginal: null, projection: null });
 // Tudo ou nada: bateu a meta = 100%, não bateu = 0% (com "quanto menor, melhor": até a meta = 100%, acima = 0%)
@@ -224,7 +224,7 @@ function render() {
   const bigLogo = S.companyLogo ? `<div class="biglogo pos-${S.logoPos}" style="--lh:${lh}px"><img src="data:image/png;base64,${S.companyLogo}" alt=""></div>` : '';
   $('#hdr').style.backgroundImage = S.companyBanner ? `linear-gradient(rgba(14,17,22,.25),rgba(14,17,22,.88)),url(data:image/jpeg;base64,${S.companyBanner})` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
+  $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="syncnow" title="Sincronizar" aria-label="Sincronizar">⟳</button>' : ''}${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now"><span data-a="now">${monthName(ym)}</span></div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').innerHTML = visibleTabs().map((k) => `<button class="${k === tab ? 'sel' : ''}" data-a="tab" data-v="${k}"><span class="i">${TABS[k][0]}</span>${TABS[k][1]}</button>`).join('');
@@ -1214,7 +1214,8 @@ function syncedText() {
   const d = new Date(t), n = new Date(), same = d.toDateString() === n.toDateString();
   return 'Sincronizado ' + (same ? 'às ' : `em ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} `) + `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
-function setSync(s) { syncStatus = s; const el = $('#syncst'); if (el) el.textContent = s; }
+let manualSync = false;
+function setSync(s) { syncStatus = s; const el = $('#syncst'); if (el) el.textContent = s; if (manualSync && !/…$/.test(s)) { manualSync = false; document.querySelectorAll('[data-a=syncnow]').forEach((b) => b.classList.remove('spin1')); toast(s); } }
 async function pushNow() {
   if (!Cloud.loggedIn() || EDIT) return null;
   if (accMode() !== 'seller') return null;
@@ -1392,7 +1393,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'entryretry') loginScreen();
   else if (a === 'entrycomp') entryCompany(el.dataset.v);
   else if (a === 'entryseller') entrySeller(el.dataset.c, el.dataset.v, el.dataset.n);
-  else if (a === 'syncnow') { checkUpdate(); Cloud.get().dirty ? pushNow() : syncFromCloud(true); }
+  else if (a === 'syncnow') { manualSync = true; document.querySelectorAll('[data-a=syncnow]').forEach((b) => b.classList.add('spin1')); setTimeout(() => { if (manualSync) setSync(syncStatus && !/…$/.test(syncStatus) ? syncStatus : "Sincronizado"); }, 5000); checkUpdate(); Cloud.get().dirty ? pushNow() : syncFromCloud(true); }
 });
 document.addEventListener('visibilitychange', () => {
   if (!Cloud.loggedIn()) return;
@@ -1401,7 +1402,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.38';
+const APP_VERSION = '1.39';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1458,6 +1459,9 @@ const Company = {
       pt = r.nextPageToken || '';
     } while (pt);
     return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  },
+  async logo(cid) {
+    try { const tk = await Cloud.token(); const d = await Cloud.http('GET', Company.url(cid, '/images/logo'), null, tk); return fsStr(d, 'b64') || null; } catch (e) { return null; }
   },
   async images(cid) {
     const tk = await Cloud.token(); const res = { icons: {}, logo: null, hashes: {} }; let pt = '';
@@ -1640,15 +1644,16 @@ async function masterRequests() {
       <div class="btns" style="margin-top:6px"><button class="btn" data-a="rqok" data-v="${i}">Aprovar</button><button class="btn r" data-a="rqno" data-v="${i}">Recusar</button></div></div>`).join('') + '</div>' : '';
   } catch (e) { box.innerHTML = `<p class="sub" style="color:#D32F2F">Pedidos: ${esc(friendly(e))}</p>`; }
 }
-let MREQ = [];
+let MREQ = []; const MLOGO = {};
 async function masterCompanies() {
   masterRequests();
   const box = $('#mlist'); if (!box) return;
   box.innerHTML = '<p class="sub">Carregando empresas…</p>';
   try {
     const list = await Company.list();
-    box.innerHTML = list.length ? list.map((c) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="b">${esc(c.name)}</div><div class="sub" style="margin:0">${c.members.length} vendedor(es)</div></div><button class="btn" data-a="medit" data-v="${esc(c.cid)}">Abrir</button></div>`).join('')
+    box.innerHTML = list.length ? list.map((c) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:12px"><div class="mlogo" data-logo="${esc(c.cid)}">${esc((c.name || '?').trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><div class="b">${esc(c.name)}</div><div class="sub" style="margin:0">${c.members.length} vendedor(es)</div></div><button class="btn" data-a="medit" data-v="${esc(c.cid)}">Abrir</button></div>`).join('')
       : '<p class="sub">Nenhuma empresa cadastrada ainda.</p>';
+    list.forEach(async (c) => { const b = MLOGO[c.cid] ?? (MLOGO[c.cid] = await Company.logo(c.cid)); const el = box.querySelector(`[data-logo="${c.cid}"]`); if (b && el) el.innerHTML = `<img src="data:image/png;base64,${b}" alt="">`; });
   } catch (e) { box.innerHTML = `<p class="sub" style="color:#D32F2F">Não foi possível carregar: ${esc(friendly(e))}</p>`; }
 }
 function masterCard() {
