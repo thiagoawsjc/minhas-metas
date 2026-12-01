@@ -83,6 +83,13 @@ const PRESETS = [
 ].map(([n, a]) => [n, { primary: a[0] | 0, background: a[1] | 0, card: a[2] | 0, text: a[3] | 0, textSecondary: a[4] | 0 }]);
 // Tema único do app (Grafite + Ciano), igual para todas as empresas
 const THEME = { primary: 0xFF22D3EE | 0, background: 0xFF0E1116 | 0, card: 0xFF171B22 | 0, text: 0xFFE8EDF3 | 0, textSecondary: 0xFF8B95A3 | 0 };
+// Fontes que o administrador pode escolher (Google Fonts)
+const FONTS = ['Inter', 'Poppins', 'Montserrat', 'Sora', 'Manrope', 'Outfit', 'Nunito', 'Roboto'];
+const fontLoaded = new Set(['Inter']);
+function loadFont(f) {
+  if (!FONTS.includes(f) || fontLoaded.has(f)) return; fontLoaded.add(f);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f}:wght@400;500;600;700;800&display=swap`; document.head.appendChild(l);
+}
 const defaultBands = () => [{ min: 0, color: 0xFFD32F2F | 0 }, { min: 70, color: 0xFFF9A825 | 0 }, { min: 90, color: 0xFF7CB342 | 0 }, { min: 100, color: 0xFF2E7D32 | 0 }];
 const SORTS = [['CADASTRO', 'Ordem de cadastro'], ['PCT_DESC', '% da meta: maior → menor'], ['PCT_ASC', '% da meta: menor → maior'], ['REAL_DESC', 'Realizado: maior → menor'], ['REAL_ASC', 'Realizado: menor → maior'], ['FALTA_DESC', 'Falta: maior → menor'], ['FALTA_ASC', 'Falta: menor → maior'], ['NOME', 'Nome (A → Z)']];
 const HIST_ORDERS = ['Mais recente primeiro', 'Mais antigo primeiro', '% médio: maior → menor', '% médio: menor → maior'];
@@ -114,6 +121,7 @@ function normalize(o) {
   s.companyName = o.companyName || '';
   s.companyLogo = o.companyLogo || null;
   s.companyBanner = o.companyBanner || null;
+  s.fontFamily = FONTS.includes(o.fontFamily) ? o.fontFamily : 'Inter';
   s.logoPos = ['left', 'center', 'right'].includes(o.logoPos) ? o.logoPos : 'center';
   s.logoSize = Math.min(180, Math.max(48, Number(o.logoSize) || 96));
   s.companyColor = (o.companyColor | 0) || 0;
@@ -181,6 +189,7 @@ function applyTheme() {
   r.setProperty('--line', dark ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.08)');
   r.setProperty('--track', dark ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.1)');
   r.setProperty('--fs', S.fontScale);
+  loadFont(S.fontFamily); r.setProperty('--font', `'${S.fontFamily}'`);
   document.querySelector('meta[name=theme-color]').content = '#11161D';
 }
 
@@ -905,6 +914,8 @@ function cores() {
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
     <div class="row" style="margin-top:12px"><span style="flex:1">Posição do logo</span><span class="seg">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([k, l]) => `<button data-a="logopos" data-v="${k}" class="${S.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="row" style="margin-top:8px"><span style="flex:1">Tamanho do logo</span><button class="btn o" data-a="logosize" data-v="-12">−</button><b style="min-width:52px;text-align:center">${S.logoSize}px</b><button class="btn o" data-a="logosize" data-v="12">+</button></div>
+    <label class="f" style="margin-top:12px">Fonte do app</label><p class="sub">Vale para todas as telas desta empresa.</p>
+    <div class="fontgrid">${FONTS.map((f) => `<button data-a="fontfam" data-v="${f}" class="${S.fontFamily === f ? 'on' : ''}" style="font-family:'${f}',sans-serif"><b>${f}</b><span>Metas 12.570 · 81,4%</span></button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Banner do topo</label><p class="sub">Imagem larga que aparece no fundo do topo do app (ex.: 1200 × 400).</p>
     ${S.companyBanner ? `<img src="data:image/jpeg;base64,${S.companyBanner}" alt="Banner" style="width:100%;max-height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">` : ''}
     <div class="btns"><button class="btn o" data-a="banner">${S.companyBanner ? 'Trocar banner' : 'Escolher banner'}</button>${S.companyBanner ? '<button class="btn r" data-a="bannerrm">Remover banner</button>' : ''}</div>
@@ -929,6 +940,7 @@ function paintPreview() {
   el.innerHTML = [30, 60, 75, 85, 95, 100, 120].map((x) => pill(x + '%', bandColor(x))).join('');
 }
 afterRender[4] = () => {
+  if (EDIT || !LOCKED()) FONTS.forEach(loadFont);
   paintPreview();
   const cn = $('#compname');
   if (isMaster() && !EDIT) masterCompanies();
@@ -1043,6 +1055,7 @@ document.addEventListener('click', (e) => {
     case 'compsize': S.companySize = Math.min(36, Math.max(10, S.companySize + +v)); save(); render(); break;
     case 'logorm': S.companyLogo = null; save(); render(); break;
     case 'banner': pickBanner(); break;
+    case 'fontfam': S.fontFamily = v; save(); render(); break;
     case 'bannerrm': S.companyBanner = null; save(); render(); break;
     case 'logopos': S.logoPos = v; save(); render(); break;
     case 'logosize': S.logoSize = Math.min(180, Math.max(48, S.logoSize + +v)); save(); render(); break;
@@ -1366,7 +1379,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.30';
+const APP_VERSION = '1.31';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
