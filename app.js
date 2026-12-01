@@ -519,7 +519,7 @@ function indicatorCard(ind, r, m) {
 
 // ======================================================= LANÇAR
 function dayLine(ind, v, target) {
-  let h = `<div style="padding:6px 0 2px"><div class="top">${iconHtml(ind, 'sm', false)}<span class="n" style="font-size:.95em">${esc(ind.name)}</span>`;
+  let h = `<div style="padding:6px 0 2px"><div class="top">${iconHtml(ind, 'sm', true)}<span class="n" style="font-size:.95em">${esc(ind.name)}</span>`;
   if (v != null && target != null) {
     const hit = target <= 0 || v >= target; const pct = target > 0 ? v / target * 100 : 100; const col = bandColor(pct);
     h += pill((hit ? '✓ ' : '✗ ') + (target > 0 ? fmtPct(pct) : 'meta batida'), col) + '</div>';
@@ -552,7 +552,7 @@ function lancar() {
 
 function dayDialog(d) {
   const m = month(ym); const cur = m.actuals[d] || {};
-  const body = S.indicators.map((ind) => `<label class="f">${esc(ind.name)} · ${TYPES[ind.type]}</label><input class="num" inputmode="decimal" data-id="${ind.id}" value="${esc(fmtIn(cur[ind.id]))}" placeholder="0">`).join('') +
+  const body = S.indicators.map((ind) => `<label class="f" style="display:flex;align-items:center;gap:8px;margin-top:12px">${iconHtml(ind, 'md', true)}<span>${esc(ind.name)} · ${TYPES[ind.type]}</span></label><input class="num" inputmode="decimal" data-id="${ind.id}" value="${esc(fmtIn(cur[ind.id]))}" placeholder="0">`).join('') +
     '<p class="sub" style="margin-top:10px">Deixe em branco o que não teve lançamento.</p>';
   modal(`Realizado em ${dayLabel(ym, d)}/${ym.y}`, body, [
     ['Limpar dia', 'g', () => { delete m.actuals[d]; save(); render(); }],
@@ -1366,7 +1366,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.29';
+const APP_VERSION = '1.30';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
