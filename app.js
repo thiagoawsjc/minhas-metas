@@ -84,11 +84,21 @@ const PRESETS = [
 // Tema único do app (Grafite + Ciano), igual para todas as empresas
 const THEME = { primary: 0xFF22D3EE | 0, background: 0xFF0E1116 | 0, card: 0xFF171B22 | 0, text: 0xFFE8EDF3 | 0, textSecondary: 0xFF8B95A3 | 0 };
 // Fontes que o administrador pode escolher (Google Fonts)
-const FONTS = ['Inter', 'Poppins', 'Montserrat', 'Sora', 'Manrope', 'Outfit', 'Nunito', 'Roboto'];
+const FONT_INFO = {
+  'Inter': ['Moderna (padrão)', 'wght@400;500;600;700;800'],
+  'Space Grotesk': ['Tech moderna', 'wght@400;500;600;700'],
+  'Orbitron': ['Futurista', 'wght@400;500;600;700;800'],
+  'Exo 2': ['Esportiva', 'wght@400;500;600;700;800'],
+  'Rajdhani': ['Painel digital', 'wght@400;500;600;700'],
+  'Lexend': ['Limpa e larga', 'wght@400;500;600;700;800'],
+  'Comfortaa': ['Arredondada', 'wght@400;500;600;700'],
+  'Oswald': ['Condensada', 'wght@400;500;600;700'],
+};
+const FONTS = Object.keys(FONT_INFO);
 const fontLoaded = new Set(['Inter']);
 function loadFont(f) {
   if (!FONTS.includes(f) || fontLoaded.has(f)) return; fontLoaded.add(f);
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f}:wght@400;500;600;700;800&display=swap`; document.head.appendChild(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:${FONT_INFO[f][1]}&display=swap`; document.head.appendChild(l);
 }
 const defaultBands = () => [{ min: 0, color: 0xFFD32F2F | 0 }, { min: 70, color: 0xFFF9A825 | 0 }, { min: 90, color: 0xFF7CB342 | 0 }, { min: 100, color: 0xFF2E7D32 | 0 }];
 const SORTS = [['CADASTRO', 'Ordem de cadastro'], ['PCT_DESC', '% da meta: maior → menor'], ['PCT_ASC', '% da meta: menor → maior'], ['REAL_DESC', 'Realizado: maior → menor'], ['REAL_ASC', 'Realizado: menor → maior'], ['FALTA_DESC', 'Falta: maior → menor'], ['FALTA_ASC', 'Falta: menor → maior'], ['NOME', 'Nome (A → Z)']];
@@ -915,7 +925,7 @@ function cores() {
     <div class="row" style="margin-top:12px"><span style="flex:1">Posição do logo</span><span class="seg">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([k, l]) => `<button data-a="logopos" data-v="${k}" class="${S.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="row" style="margin-top:8px"><span style="flex:1">Tamanho do logo</span><button class="btn o" data-a="logosize" data-v="-12">−</button><b style="min-width:52px;text-align:center">${S.logoSize}px</b><button class="btn o" data-a="logosize" data-v="12">+</button></div>
     <label class="f" style="margin-top:12px">Fonte do app</label><p class="sub">Vale para todas as telas desta empresa.</p>
-    <div class="fontgrid">${FONTS.map((f) => `<button data-a="fontfam" data-v="${f}" class="${S.fontFamily === f ? 'on' : ''}" style="font-family:'${f}',sans-serif"><b>${f}</b><span>Metas 12.570 · 81,4%</span></button>`).join('')}</div>
+    <div class="fontgrid">${FONTS.map((f) => `<button data-a="fontfam" data-v="${f}" class="${S.fontFamily === f ? 'on' : ''}" style="font-family:'${f}',sans-serif"><b>${f}</b><small>${FONT_INFO[f][0]}</small><span>Metas 12.570 · 81,4%</span></button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Banner do topo</label><p class="sub">Imagem larga que aparece no fundo do topo do app (ex.: 1200 × 400).</p>
     ${S.companyBanner ? `<img src="data:image/jpeg;base64,${S.companyBanner}" alt="Banner" style="width:100%;max-height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">` : ''}
     <div class="btns"><button class="btn o" data-a="banner">${S.companyBanner ? 'Trocar banner' : 'Escolher banner'}</button>${S.companyBanner ? '<button class="btn r" data-a="bannerrm">Remover banner</button>' : ''}</div>
@@ -1379,7 +1389,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.31';
+const APP_VERSION = '1.32';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
