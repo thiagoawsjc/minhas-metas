@@ -378,9 +378,27 @@ function metasTable(list) {
   const mm = month(ym);
   for (const [ind, r] of list) {
     const dt = r.goal <= 0 ? '—' : r.missing <= 0 ? `<span style="color:${ok}">✓</span>` : `<b style="color:var(--primary)">${esc(dailyText(ind, r, mm).replace(/,00$/, ''))}</b>`;
-    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''}><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
+    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''} data-a="inddays" data-v="${ind.id}" style="cursor:pointer"><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
   }
-  return h + '</table></div></div>';
+  return h + '</table></div><p class="sub" style="margin:8px 0 0">Toque num indicador para ver o dia a dia.</p></div>';
+}
+function indDaysDialog(id) {
+  const ind = S.indicators.find((x) => x.id === id); if (!ind) return;
+  const m = month(ym), t = today(), work = new Set(m.workDays), goal = m.goals[id] ?? 0, acts = actualsFor(m, id);
+  const lastDay = ymCmp(ym, t) < 0 ? daysIn(ym) : ymCmp(ym, t) === 0 ? t.d : 0;
+  const ok = '#4ADE80', bad = '#F87171';
+  let h = `<div class="tblwrap"><table class="mt mt6"><tr><th>Dia</th><th>Meta dia</th><th>Real</th><th>%</th><th>Gap</th></tr>`, sT = 0, sR = 0, n = 0;
+  for (let d = 1; d <= lastDay; d++) {
+    const v = m.actuals[d]?.[id]; if (!work.has(d) && v == null) continue;
+    const tg = ind.inverse || goal <= 0 ? null : Calc.dailyTargetOn(ym, m.workDays, m.daysBefore, goal, acts, d);
+    const real = v ?? 0, pct = tg > 0 ? real / tg * 100 : null, gap = tg != null ? real - tg : null;
+    if (tg != null) sT += tg; sR += real; n++;
+    h += `<tr><td class="nm">${esc(dayLabel(ym, d))}</td><td>${tg != null ? fmtShort(tg, ind.type) : '—'}</td><td><b>${v != null ? fmtShort(v, ind.type) : '—'}</b></td><td>${pct != null ? lamp(fPct.format(pct) + '%', bandColor(pct)) : '—'}</td><td style="color:${gap == null ? 'inherit' : gap >= 0 ? ok : bad};font-weight:700">${gap == null ? '—' : (gap >= 0 ? '+' : '−') + fmtShort(Math.abs(gap), ind.type)}</td></tr>`;
+  }
+  if (!n) h += '<tr><td colspan="5" class="sub">Nenhum dia útil até hoje neste mês.</td></tr>';
+  else { const g = sR - sT, p = sT > 0 ? sR / sT * 100 : null; h += `<tr class="tot"><td class="nm">Total</td><td>${sT ? fmtShort(sT, ind.type) : '—'}</td><td>${fmtShort(sR, ind.type)}</td><td>${p != null ? fPct.format(p) + '%' : '—'}</td><td style="color:${g >= 0 ? ok : bad}">${sT ? (g >= 0 ? '+' : '−') + fmtShort(Math.abs(g), ind.type) : '—'}</td></tr>`; }
+  h += '</table></div><p class="sub" style="margin:8px 0 0">Meta dia = quanto precisava vender naquele dia para bater a meta do mês. Gap = real − meta dia (verde sobrou, vermelho faltou).</p>';
+  modal(`${ind.name} · ${monthName(ym)}`, `<div class="row" style="gap:8px;margin:-4px 0 8px">${iconHtml(ind, 'md', true)}<span class="sub" style="margin:0">Meta do mês: <b>${goal > 0 ? fmtShort(goal, ind.type) : '—'}</b></span></div>` + h, [['Fechar', '', null]]);
 }
 function commRulesTable(list) {
   const withL = list.filter(([ind]) => ind.levels?.length); if (!withL.length) return '';
@@ -1124,6 +1142,7 @@ document.addEventListener('click', (e) => {
     case 'horder': choose('Ordenar meses', HIST_ORDERS, S.historyOrder, (i) => { S.historyOrder = i; save(); render(); }); break;
     case 'alldays': showAllDays = !showAllDays; render(); break;
     case 'day': dayDialog(+v); break;
+    case 'inddays': indDaysDialog(v); break;
     case 'dayt': { const d = +v; if (openDays.has(d)) openDays.delete(d); else openDays.add(d); render(); break; }
     case 'dayclear': modal('Limpar dia', `<p>Apagar tudo o que foi lançado em <b>${esc(dayLabel(ym, +v))}</b>?</p>`, [['Cancelar', 'o', null], ['Limpar', 'r', () => { delete month(ym).actuals[+v]; save(); render(); }]]); break;
     case 'copysg': case 'copysgall': {
@@ -1486,7 +1505,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.45';
+const APP_VERSION = '1.46';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
