@@ -633,6 +633,12 @@ function indicadoresCard(m) {
   });
   if (!S.indicators.length) h += '<p class="muted">Nenhum indicador ainda. Toque em + Adicionar indicador.</p>';
   const prev = S.months[ymKey(addMonths(ym, -1))];
+  if (EDIT) {
+    const pg = EDIT.sellerGoals[ymKey(addMonths(ym, -1))] || {}, pn = monthName(addMonths(ym, -1));
+    const hasWho = who && Object.keys(pg[who.email] || {}).length, hasAny = Object.keys(pg).length || (prev && Object.keys(prev.goals).length);
+    return h + '<div class="btns"><button class="btn" data-a="add">+ Adicionar indicador</button></div>' +
+      (hasWho || hasAny ? `<div class="btns" style="margin-top:8px">${hasWho ? `<button class="btn o" data-a="copysg">🔁 Repetir metas de ${esc(pn)} de ${esc(who.name || who.email)}</button>` : ''}${hasAny ? `<button class="btn o" data-a="copysgall">🔁 Repetir metas de ${esc(pn)} para todos os vendedores</button>` : ''}</div>` : '') + '</div>';
+  }
   return h + '<div class="btns"><button class="btn" data-a="add">+ Adicionar indicador</button>' + (prev && Object.keys(prev.goals).length ? '<button class="btn o" data-a="copygoals">Copiar metas do mês anterior</button>' : '') + '</div></div>';
 }
 afterRender[2] = () => {
@@ -1071,6 +1077,19 @@ document.addEventListener('click', (e) => {
     case 'horder': choose('Ordenar meses', HIST_ORDERS, S.historyOrder, (i) => { S.historyOrder = i; save(); render(); }); break;
     case 'alldays': showAllDays = !showAllDays; render(); break;
     case 'day': dayDialog(+v); break;
+    case 'copysg': case 'copysgall': {
+      const pk = ymKey(addMonths(ym, -1)), k = ymKey(ym), pg = EDIT.sellerGoals[pk] || {}, who = a === 'copysg' ? EDIT.sgSel : null;
+      const msg = who ? `<p>As metas de <b>${esc(monthName(ym))}</b> deste vendedor vão ficar iguais às de <b>${esc(monthName(addMonths(ym, -1)))}</b>.</p>` : `<p>As metas de <b>${esc(monthName(ym))}</b> de todos os vendedores (e a meta padrão) vão ficar iguais às de <b>${esc(monthName(addMonths(ym, -1)))}</b>.</p><p class="sub">O que já estiver preenchido em ${esc(monthName(ym))} será substituído.</p>`;
+      modal('Repetir metas do mês anterior', msg, [['Cancelar', 'o', null], ['Repetir', '', () => {
+        if (who) { if (pg[who]) (EDIT.sellerGoals[k] ||= {})[who] = { ...pg[who] }; }
+        else {
+          EDIT.sellerGoals[k] = Object.fromEntries(Object.entries(pg).map(([e, g]) => [e, { ...g }]));
+          const prev = S.months[pk]; if (prev && Object.keys(prev.goals).length) m().goals = { ...prev.goals };
+        }
+        save(); saveCompanySoon(); render(); toast('Metas repetidas');
+      }]]);
+      break;
+    }
     case 'copygoals': { const prev = S.months[ymKey(addMonths(ym, -1))]; m().goals = { ...prev.goals }; save(); render(); toast('Metas copiadas'); break; }
     case 'wd': {
       const mm = m(); const d = +v; const s = new Set(mm.workDays); s.has(d) ? s.delete(d) : s.add(d);
@@ -1417,7 +1436,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.40';
+const APP_VERSION = '1.41';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
