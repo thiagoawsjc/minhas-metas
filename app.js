@@ -113,6 +113,9 @@ function normalize(o) {
   s.collapsed = Array.isArray(o.collapsed) ? o.collapsed : [];
   s.companyName = o.companyName || '';
   s.companyLogo = o.companyLogo || null;
+  s.companyBanner = o.companyBanner || null;
+  s.logoPos = ['left', 'center', 'right'].includes(o.logoPos) ? o.logoPos : 'center';
+  s.logoSize = Math.min(180, Math.max(48, Number(o.logoSize) || 96));
   s.companyColor = (o.companyColor | 0) || 0;
   s.cardOrder = (o.cardOrder && typeof o.cardOrder === 'object') ? JSON.parse(JSON.stringify(o.cardOrder)) : {};
   s.companySize = Number(o.companySize) || 16;
@@ -186,7 +189,9 @@ function render() {
   applyTheme();
   const isNow = ymCmp(ym, nowYm()) === 0;
   const logo = '';
-  const bigLogo = S.companyLogo ? `<div class="biglogo${tab === 0 ? '' : ' sm'}"><img src="data:image/png;base64,${S.companyLogo}" alt=""></div>` : '';
+  const lh = tab === 0 ? S.logoSize : Math.round(S.logoSize / 2);
+  const bigLogo = S.companyLogo ? `<div class="biglogo pos-${S.logoPos}" style="--lh:${lh}px"><img src="data:image/png;base64,${S.companyLogo}" alt=""></div>` : '';
+  $('#hdr').style.backgroundImage = S.companyBanner ? `linear-gradient(rgba(14,17,22,.25),rgba(14,17,22,.88)),url(data:image/jpeg;base64,${S.companyBanner})` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
   $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now">${monthName(ym)}</div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
@@ -275,17 +280,18 @@ function comissaoTab() {
   const m = month(ym);
   if (!S.indicators.length) return '<div class="card"><h3>Nenhum indicador cadastrado.</h3><p class="sub">O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>';
   const list = S.indicators.map((i) => [i, result(i, m)]);
-  const comms = list.map(([ind, r]) => [ind, Comm.compute(ind.levels || [], r.goal, r.done, ind.type), r]).filter(([, c]) => c);
-  let h = comms.length ? commissionSummary(comms) : '<div class="card"><h3>💰 Comissão</h3><p class="sub">O gestor ainda não cadastrou comissão para os seus indicadores.</p></div>';
-  h += '<div class="card"><h3>📋 Como eu ganho comissão</h3><p class="sub">Regras cadastradas pelo gestor. Cada indicador é separado e não soma com os outros.</p>';
-  for (const [ind, r] of list) {
-    const lv = [...(ind.levels || [])].sort((a, b) => a.pct - b.pct);
-    h += `<div style="padding:10px 0;border-top:1px solid var(--line, #0001)"><div class="row" style="gap:8px">${iconHtml(ind, 'lg', false)}<div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">🎯 Meta do mês: ${r.goal ? esc(fmtVal(r.goal, ind.type)) : '—'}</div></div></div>`;
-    if (!lv.length) h += '<div class="sub" style="margin:4px 0 0">Sem comissão</div>';
-    else h += lv.map((l, i) => { const ok = r.goal > 0 && r.done / r.goal * 100 >= l.pct; return `<div class="row" style="gap:8px;margin-top:4px;padding:6px 10px;border-radius:10px;background:${ok ? '#2e7d3218' : '#c6282812'}"><span>${ok ? '💵' : '🔒'}</span><span style="flex:1">${i + 1}º nível: ${esc(Comm.levelText(l, ind.type))}</span></div>`; }).join('');
-    h += '</div>';
+  const withC = list.filter(([ind, r]) => Comm.compute(ind.levels || [], r.goal, r.done, ind.type));
+  if (!withC.length) return '<div class="card"><h3>💰 Comissão</h3><p class="sub">O gestor ainda não cadastrou comissão para os seus indicadores.</p></div>';
+  const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
+  let h = `<div class="card"><h3>💰 Minha comissão em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
+  for (const [ind, r] of withC) {
+    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type);
+    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? ok : t2}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
   }
-  return h + '</div>';
+  const tot = commTotals(list);
+  if (tot.length) h += `<tr class="tot"><td class="nm" colspan="2">Total</td><td style="color:${ok}">${tot.map((x) => x.now).join('<br>')}</td><td>${tot.map((x) => x.max).join('<br>')}</td></tr>`;
+  h += '</table></div><p class="sub" style="margin:8px 0 0">Verde = já está ganhando. Máximo = quanto ganha se bater o nível mais alto.</p></div>';
+  return h + commRulesTable(list);
 }
 
 function painel() {
@@ -314,11 +320,11 @@ function commTotals(list) {
 }
 function metasTable(list) {
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
-  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>💰</th></tr>`;
+  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>💰</th></tr>`;
   for (const [ind, r] of list) {
     const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type);
     const cm = c ? `<b style="color:${c.level ? ok : t2}">${esc(c.level ? c.nowText : Comm.gainText(c.top, ind.type).replace(' das vendas', '').replace(' por unidade', '/un'))}</b>` : '—';
-    h += `<tr><td class="nm">${esc(ind.name)}</td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${cm}</td></tr>`;
+    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${cm}</td></tr>`;
   }
   const tot = commTotals(list);
   if (tot.length) h += `<tr class="tot"><td class="nm" colspan="4">Comissão ganha no mês</td><td colspan="2" style="text-align:right;color:${ok}">${tot.map((x) => `${x.now} de ${x.max}`).join('<br>')}</td></tr>`;
@@ -528,8 +534,10 @@ function lancar() {
   if (!S.indicators.length) return LOCKED() ? '<div class="card"><p>O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>' : '<div class="card"><p>Cadastre indicadores na aba Metas para lançar o realizado.</p><button class="btn" data-a="tab" data-v="2">Ir para Metas</button></div>';
   let h = `<div class="row" style="margin-bottom:10px"><span class="l">Toque num dia para lançar o realizado.</span><button class="btn o" data-a="alldays">${showAllDays ? 'Só dias úteis' : 'Todos os dias'}</button></div>`;
   const work = new Set(m.workDays); const t = today(); const isCur = ymCmp(ym, t) === 0;
-  const days = []; for (let d = 1; d <= daysIn(ym); d++) if (showAllDays || work.has(d) || (m.actuals[d] && Object.keys(m.actuals[d]).length)) days.push(d);
-  if (!days.length) h += '<p class="muted">Nenhum dia útil marcado. Ajuste na aba Metas.</p>';
+  // só hoje e os dias que já passaram (sem dias futuros)
+  const lastDay = ymCmp(ym, t) < 0 ? daysIn(ym) : isCur ? t.d : 0;
+  const days = []; for (let d = 1; d <= lastDay; d++) if (showAllDays || work.has(d) || (m.actuals[d] && Object.keys(m.actuals[d]).length)) days.push(d);
+  if (!days.length) h += lastDay ? '<p class="muted">Nenhum dia útil marcado. Ajuste na aba Metas.</p>' : '<p class="muted">Este mês ainda não começou.</p>';
   for (const d of days) {
     const isToday = isCur && d === t.d; const isWork = work.has(d); const vals = m.actuals[d] || {}; const has = Object.keys(vals).length > 0;
     h += `<div class="card day ${isToday ? 'today' : ''}" data-a="day" data-v="${d}" style="padding:10px 14px"><div class="top"><span class="b" style="font-size:1.07em;${isWork ? '' : 'color:var(--text2)'}">${dayLabel(ym, d)}</span>${isToday ? pill('hoje', toCss(S.palette.primary)) : ''}${isWork ? '' : '<span class="sub" style="margin:0">não útil</span>'}<span style="flex:1"></span><span class="b" style="color:var(--primary);font-size:.87em">${has ? 'editar' : '+ lançar'}</span></div>`;
@@ -687,6 +695,20 @@ function pickIcon(id) {
   });
 }
 
+function pickBanner() {
+  pickFile('image/*', async (file) => {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = url; });
+      const f = Math.min(1, 1200 / img.naturalWidth);
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * f)); cv.height = Math.max(1, Math.round(img.naturalHeight * f));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      S.companyBanner = cv.toDataURL('image/jpeg', 0.82).split(',')[1];
+      save(); render(); toast('Banner atualizado');
+    } catch (e) { toast('Não foi possível usar essa imagem'); }
+  });
+}
 function pickLogo() {
   pickFile('image/*', async (file) => {
     try {
@@ -853,12 +875,11 @@ function historico() {
   withAvg.sort(o === 1 ? (a, b) => ymCmp(a[0], b[0]) : o === 2 ? (a, b) => b[3] - a[3] : o === 3 ? (a, b) => a[3] - b[3] : (a, b) => ymCmp(b[0], a[0]));
   let h = `<div class="row" style="margin-bottom:6px"><span class="muted">Meses:</span><button class="btn o" data-a="horder">${HIST_ORDERS[o]} ▾</button></div>` + sortSelector();
   for (const [mym, , rs, avg] of withAvg) {
-    h += `<div class="card"><div class="top"><span class="n">${monthName(mym)}</span><span class="sub" style="margin:0">média</span>${pill(fmtPct(avg), bandColor(avg))}</div><div style="height:6px"></div>`;
-    for (const [ind, r] of sorted(rs, S.sortMode)) {
-      const col = bandColor(r.pct);
-      h += `<div class="top" style="padding:4px 0 2px">${iconHtml(ind, 'md', false)}<span style="flex:1">${esc(ind.name)}</span><span class="b" style="color:${r.goal > 0 ? col : 'var(--text2)'}">${r.goal > 0 ? fmtPct(r.pct) : 'sem meta'}</span></div>
-        <div class="sub" style="margin:0 0 3px">${fmtVal(r.done, ind.type)} de ${fmtVal(r.goal, ind.type)}</div>${bar(r.pct, col, 's')}`;
-    }
+    h += `<div class="card"><div class="top"><span class="n">${monthName(mym)}</span><span class="sub" style="margin:0">média</span>${lamp(fmtPct(avg), bandColor(avg))}</div><div style="height:6px"></div>`;
+    h += '<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th></tr>';
+    for (const [ind, r] of sorted(rs, S.sortMode))
+      h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td></tr>`;
+    h += '</table></div>';
     h += `<div class="btns" style="margin-top:12px"><button class="btn o" data-a="hpainel" data-v="${ymKey(mym)}">Ver no painel</button><button class="btn o" data-a="hdias" data-v="${ymKey(mym)}">Dia a dia</button></div></div>`;
   }
   return h;
@@ -882,6 +903,11 @@ function cores() {
     (S.companyLogo ? `<img data-a="logo" src="data:image/png;base64,${S.companyLogo}" alt="Logo" style="height:64px;max-width:180px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line);cursor:pointer">`
       : '<div data-a="logo" style="width:64px;height:64px;border:1.5px solid var(--text2);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-weight:700;font-size:.85em;cursor:pointer">LOGO</div>') +
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
+    <div class="row" style="margin-top:12px"><span style="flex:1">Posição do logo</span><span class="seg">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([k, l]) => `<button data-a="logopos" data-v="${k}" class="${S.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
+    <div class="row" style="margin-top:8px"><span style="flex:1">Tamanho do logo</span><button class="btn o" data-a="logosize" data-v="-12">−</button><b style="min-width:52px;text-align:center">${S.logoSize}px</b><button class="btn o" data-a="logosize" data-v="12">+</button></div>
+    <label class="f" style="margin-top:12px">Banner do topo</label><p class="sub">Imagem larga que aparece no fundo do topo do app (ex.: 1200 × 400).</p>
+    ${S.companyBanner ? `<img src="data:image/jpeg;base64,${S.companyBanner}" alt="Banner" style="width:100%;max-height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">` : ''}
+    <div class="btns"><button class="btn o" data-a="banner">${S.companyBanner ? 'Trocar banner' : 'Escolher banner'}</button>${S.companyBanner ? '<button class="btn r" data-a="bannerrm">Remover banner</button>' : ''}</div>
     <label class="f">Nome da empresa</label><input class="txt" id="compname" value="${esc(S.companyName)}" placeholder="Ex.: Minha Empresa Ltda">
     <div class="row" style="margin-top:10px"><span style="flex:1">Tamanho do nome</span><button class="btn o" data-a="compsize" data-v="-2">−</button><b style="min-width:40px;text-align:center">${S.companySize}</b><button class="btn o" data-a="compsize" data-v="2">+</button></div></div>`;
   h += '<div class="card"><h3>Cores do % da meta</h3><p class="sub">Cada faixa vale a partir do % indicado até a próxima faixa. Toque na bolinha para trocar a cor.</p><div id="bands">';
@@ -908,7 +934,7 @@ afterRender[4] = () => {
   if (isMaster() && !EDIT) masterCompanies();
   if (!cn) return;
   cn.addEventListener('input', () => { S.companyName = cn.value.trim(); save(); const t = $('#hdr .t'); if (t) t.textContent = S.companyName || 'Minhas Metas'; });
-  $('#compcolor').addEventListener('change', (e) => { S.companyColor = fromCss(e.target.value); save(); render(); });
+  $('#compcolor')?.addEventListener('change', (e) => { S.companyColor = fromCss(e.target.value); save(); render(); });
   document.querySelectorAll('[data-band-min]').forEach((inp) => inp.addEventListener('input', () => { const v = parseNumber(inp.value); if (v == null) return; S.bands[+inp.dataset.bandMin].min = v; save(); paintPreview(); }));
   document.querySelectorAll('[data-band-color]').forEach((inp) => inp.addEventListener('input', () => {
     S.bands[+inp.dataset.bandColor].color = fromCss(inp.value); inp.parentElement.style.background = inp.value; save(); paintPreview();
@@ -1016,6 +1042,10 @@ document.addEventListener('click', (e) => {
     case 'compcolor0': S.companyColor = 0; save(); render(); break;
     case 'compsize': S.companySize = Math.min(36, Math.max(10, S.companySize + +v)); save(); render(); break;
     case 'logorm': S.companyLogo = null; save(); render(); break;
+    case 'banner': pickBanner(); break;
+    case 'bannerrm': S.companyBanner = null; save(); render(); break;
+    case 'logopos': S.logoPos = v; save(); render(); break;
+    case 'logosize': S.logoSize = Math.min(180, Math.max(48, S.logoSize + +v)); save(); render(); break;
     case 'del': {
       const ind = S.indicators.find((x) => x.id === v);
       modal(`Excluir "${ind.name}"?`, '<p>As metas e lançamentos deste indicador em todos os meses também serão apagados.</p>', [['Cancelar', 'o', null], ['Excluir', 'r', () => {
@@ -1101,7 +1131,7 @@ const Cloud = {
       for (const d of r.documents || []) {
         const name = d.name.split('/').pop(), b64 = d.fields?.b64?.stringValue; if (!b64) continue;
         hashes[name] = await sha(b64);
-        if (name === 'logo') o.companyLogo = b64; else if (name.startsWith('icon_')) o.icons[name.slice(5)] = b64;
+        if (name === 'logo') o.companyLogo = b64; else if (name === 'banner') o.companyBanner = b64; else if (name.startsWith('icon_')) o.icons[name.slice(5)] = b64;
       }
       pageToken = r.nextPageToken || '';
     } while (pageToken);
@@ -1118,6 +1148,7 @@ const Cloud = {
     const images = {};
     for (const [id, b] of Object.entries(state.icons || {})) if (b) images['icon_' + id] = b.replace(/^data:[^,]*,/, '');
     if (state.companyLogo) images.logo = state.companyLogo;
+    if (state.companyBanner) images.banner = state.companyBanner;
     const old = Cloud.get().imgHashes || {}, now = {};
     for (const [name, b64] of Object.entries(images)) {
       const h = await sha(b64);
@@ -1229,7 +1260,7 @@ async function loginScreen() {
   document.body.classList.add('login');
   $('#content').innerHTML = `<div class="loginbox"><div class="hero"><div class="logo"><img src="icon-192.png" alt=""></div><h1>Minhas Metas</h1>
     <p>Escolha a sua empresa e o seu nome para ver suas metas.</p></div>
-    <div class="card" id="entry"><p class="sub">Carregando empresas…</p></div>
+    <div class="card" id="entry"><div class="spin"></div><p class="sub" style="text-align:center">Carregando empresas…</p></div>
     <button class="link" style="width:100%;margin-top:8px;font-weight:700" data-a="adminlogin">Sou o administrador</button></div>`;
   let dir;
   try { dir = await Company.directory(); } catch (e) { $('#entry').innerHTML = `<p class="sub" style="color:#D32F2F">${esc(friendly(e))}</p><button class="btn o" style="width:100%" data-a="entryretry">Tentar de novo</button>`; return; }
@@ -1239,7 +1270,7 @@ async function loginScreen() {
 }
 async function entryCompany(cid) {
   const box = $('#entry'); if (!box) return;
-  box.innerHTML = '<p class="sub">Carregando vendedores…</p>';
+  box.innerHTML = '<div class="spin"></div><p class="sub" style="text-align:center">Carregando vendedores…</p>';
   try {
     const c = await Company.get(cid);
     const sellers = (c.raw.sellers || []).filter((x) => x.email).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'pt-BR'));
@@ -1250,13 +1281,20 @@ async function entryCompany(cid) {
 }
 async function entrySeller(cid, email, name) {
   Cloud.clear(); Cloud.set({ guest: true, email, cid, name, mode: 'seller', offline: false });
-  toast('Entrando…');
+  showLoader('Carregando suas metas…');
   try {
     const r = await pullSeller();
-    if (!r) { Cloud.clear(); toast('Esse vendedor não está mais nesta empresa'); loginScreen(); return; }
-    applyRemote(r); leaveLogin(); toast(`Bem-vindo${name ? ', ' + name.split(' ')[0] : ''}!`);
-  } catch (e) { Cloud.clear(); toast('Não foi possível entrar: ' + friendly(e)); loginScreen(); }
+    if (!r) { hideLoader(); Cloud.clear(); toast('Esse vendedor não está mais nesta empresa'); loginScreen(); return; }
+    hideLoader(); applyRemote(r); leaveLogin(); toast(`Bem-vindo${name ? ', ' + name.split(' ')[0] : ''}!`);
+  } catch (e) { hideLoader(); Cloud.clear(); toast('Não foi possível entrar: ' + friendly(e)); loginScreen(); }
 }
+// Animação de carregamento (tela cheia)
+function showLoader(text) {
+  let el = $('#loader'); if (!el) { el = document.createElement('div'); el.id = 'loader'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="ldbox"><div class="ldring"><img src="icon-192.png" alt=""></div><div class="ldtxt">${esc(text || 'Carregando…')}</div></div>`;
+  el.classList.add('on');
+}
+function hideLoader() { const el = $('#loader'); if (el) el.classList.remove('on'); }
 function lmsg(t, err) { const m = $('#lmsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#D32F2F' : 'var(--text2)'; } }
 function lbusy(b) { document.querySelectorAll('#lform button').forEach((x) => { x.disabled = b; x.style.opacity = b ? 0.5 : 1; }); }
 function leaveLogin() { onLogin = false; document.body.classList.remove('login'); tab = 0; render(); }
@@ -1328,7 +1366,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.27';
+const APP_VERSION = '1.29';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1393,7 +1431,7 @@ const Company = {
       for (const d of r.documents || []) {
         const name = d.name.split('/').pop(), b64 = fsStr(d, 'b64'); if (!b64) continue;
         res.hashes[name] = await sha(b64);
-        if (name === 'logo') res.logo = b64; else if (name.startsWith('icon_')) res.icons[name.slice(5)] = b64;
+        if (name === 'logo') res.logo = b64; else if (name === 'banner') res.banner = b64; else if (name.startsWith('icon_')) res.icons[name.slice(5)] = b64;
       }
       pt = r.nextPageToken || '';
     } while (pt);
@@ -1468,12 +1506,12 @@ const Company = {
 
 // Dados de uma empresa nova
 function freshCompany(name) {
-  const s = freshState(); delete s.icons; delete s.companyLogo;
+  const s = freshState(); delete s.icons; delete s.companyLogo; delete s.companyBanner;
   return { ...s, companyName: name, sellers: [], sellerGoals: {} };
 }
 // Junta a empresa (config + metas) com o realizado do vendedor = estado que o app do vendedor usa
 function sellerState(raw, imgs, seller, email) {
-  const s = normalize({ ...raw, icons: imgs.icons, companyLogo: imgs.logo });
+  const s = normalize({ ...raw, icons: imgs.icons, companyLogo: imgs.logo, companyBanner: imgs.banner });
   const sd = seller.data || {};
   for (const k of SELLER_PREFS) if (sd[k] != null) s[k] = sd[k];
   const keys = new Set([...Object.keys(s.months), ...Object.keys(sd.months || {}), ...Object.keys(raw.sellerGoals || {})]);
@@ -1584,18 +1622,18 @@ function masterCard() {
     <div id="mreq"></div><div id="mlist"></div><div class="btns" style="margin-top:10px"><button class="btn" data-a="mnew">+ Nova empresa</button></div></div>`;
 }
 async function openCompany(cid) {
-  toast('Abrindo empresa…');
+  showLoader('Abrindo empresa…');
   try {
     const [c, imgs] = await Promise.all([Company.get(cid), Company.images(cid)]);
     SELF = S;
-    S = normalize({ ...c.raw, icons: imgs.icons, companyLogo: imgs.logo });
+    S = normalize({ ...c.raw, icons: imgs.icons, companyLogo: imgs.logo, companyBanner: imgs.banner });
     EDIT = { cid, sellers: (c.raw.sellers || []).map((x) => ({ email: x.email, name: x.name || '' })), sellerGoals: c.raw.sellerGoals || {}, hashes: imgs.hashes, read: null };
     onLogin = false; document.body.classList.remove('login');
-    editStatus = 'Tudo salvo'; tab = 5; render(); $('#main').scrollTop = 0;
-  } catch (e) { toast('Não foi possível abrir: ' + friendly(e)); }
+    editStatus = 'Tudo salvo'; tab = 5; render(); $('#main').scrollTop = 0; hideLoader();
+  } catch (e) { hideLoader(); toast('Não foi possível abrir: ' + friendly(e)); }
 }
 function companyRaw() {
-  const raw = JSON.parse(JSON.stringify(S)); delete raw.icons; delete raw.companyLogo;
+  const raw = JSON.parse(JSON.stringify(S)); delete raw.icons; delete raw.companyLogo; delete raw.companyBanner;
   raw.sellers = EDIT.sellers; raw.sellerGoals = EDIT.sellerGoals; return raw;
 }
 function setEditStatus(t) { editStatus = t; const el = $('#estatus'); if (el) el.textContent = t; }
@@ -1604,6 +1642,7 @@ async function pushCompany() {
   clearTimeout(editT); setEditStatus('Salvando…');
   const images = {}; for (const [id, b] of Object.entries(S.icons || {})) if (b) images['icon_' + id] = b.replace(/^data:[^,]*,/, '');
   if (S.companyLogo) images.logo = S.companyLogo;
+  if (S.companyBanner) images.banner = S.companyBanner;
   try { EDIT.hashes = await Company.save(EDIT.cid, companyRaw(), images, EDIT.hashes); EDIT.dirty = false; setEditStatus('Tudo salvo'); return null; }
   catch (e) { setEditStatus('Não salvou: ' + friendly(e)); return e; }
 }
