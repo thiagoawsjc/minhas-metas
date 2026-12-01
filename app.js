@@ -128,6 +128,7 @@ function normalize(o) {
   s.defaultDaysBefore = o.defaultDaysBefore ?? 3;
   s.fontScale = o.fontScale ?? 1;
   s.collapsed = Array.isArray(o.collapsed) ? o.collapsed : [];
+  s.dashHidden = Array.isArray(o.dashHidden) ? o.dashHidden.map(String) : [];
   s.companyName = o.companyName || '';
   s.companyLogo = o.companyLogo || null;
   s.companyBanner = o.companyBanner || null;
@@ -378,7 +379,8 @@ function dailyText(ind, r, m) {
 const loadImg = (src) => new Promise((res) => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 async function drawDashboard(land) {
   const m = month(ym), pal = S.palette;
-  const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
+  const hid = new Set(S.dashHidden || []);
+  const list = sorted(S.indicators.filter((i) => !hid.has(i.id)).map((i) => [i, result(i, m)]), S.sortMode);
   const items = await Promise.all(list.map(async ([ind, r]) => ({ ind, r, icon: await loadImg(iconSrc(ind.id)), daily: dailyText(ind, r, m), comm: Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct) })));
   const logo = await loadImg(S.companyLogo ? 'data:image/png;base64,' + S.companyLogo : null);
   const W = land ? 1920 : 1080, pad = 40, gap = 22, cols = land ? 2 : 1;
@@ -443,15 +445,28 @@ async function drawDashboard(land) {
   return new Promise((res) => cv.toBlob(res, 'image/png'));
 }
 function dashDialog() {
-  choose('Formato da imagem', ['Retrato (em pé, bom para celular e status)', 'Paisagem (deitada, bom para computador e TV)'], -1, async (i) => {
-    toast('Gerando imagem…');
-    try {
-      const blob = await drawDashboard(i === 1), name = `dashboard-${ymKey(ym)}-${i === 1 ? 'paisagem' : 'retrato'}.png`;
-      const url = URL.createObjectURL(blob);
-      modal('Dashboard pronto', `<img src="${url}" alt="Dashboard" style="width:100%;border-radius:10px;border:1px solid var(--line)"><p class="sub">Toque em Compartilhar para mandar no WhatsApp, e-mail etc. (ou segure a imagem para salvar).</p>`,
-        [['Fechar', 'o', null], ['Compartilhar', '', () => { shareOrDownload(blob, name); }]]);
-    } catch (e) { toast('Não foi possível gerar a imagem'); }
-  });
+  const hid = new Set(S.dashHidden || []);
+  const body = `<p class="sub" style="margin-top:0">Marque os indicadores que vão aparecer na imagem. Fica guardado para a próxima vez.</p>
+    <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn o" data-x="all" style="padding:4px 12px">Marcar todos</button><button class="btn o" data-x="none" style="padding:4px 12px">Desmarcar todos</button></div>
+    <div class="dashpick">${S.indicators.map((ind) => `<label><input type="checkbox" value="${esc(ind.id)}" ${hid.has(ind.id) ? '' : 'checked'}><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></label>`).join('')}</div>
+    <label class="f" style="margin-top:12px">Formato da imagem</label>`;
+  const go = (land) => (sh) => {
+    const boxes = [...sh.querySelectorAll('.dashpick input')];
+    if (!boxes.some((b) => b.checked)) { toast('Marque pelo menos um indicador'); return false; }
+    S.dashHidden = boxes.filter((b) => !b.checked).map((b) => b.value); save();
+    makeDash(land);
+  };
+  const sh = modal('Compartilhar dashboard', body, [['Cancelar', 'o', null], ['📱 Retrato', '', go(false)], ['🖥 Paisagem', '', go(true)]]);
+  sh.addEventListener('click', (e) => { const x = e.target.closest('[data-x]')?.dataset.x; if (x) sh.querySelectorAll('.dashpick input').forEach((b) => { b.checked = x === 'all'; }); });
+}
+async function makeDash(land) {
+  toast('Gerando imagem…');
+  try {
+    const blob = await drawDashboard(land), name = `dashboard-${ymKey(ym)}-${land ? 'paisagem' : 'retrato'}.png`;
+    const url = URL.createObjectURL(blob);
+    modal('Dashboard pronto', `<img src="${url}" alt="Dashboard" style="width:100%;border-radius:10px;border:1px solid var(--line)"><p class="sub">Toque em Compartilhar para mandar no WhatsApp, e-mail etc. (ou segure a imagem para salvar).</p>`,
+      [['Fechar', 'o', null], ['Compartilhar', '', () => { shareOrDownload(blob, name); }]]);
+  } catch (e) { toast('Não foi possível gerar a imagem'); }
 }
 
 // ======================================================= comissão
@@ -1402,7 +1417,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.39';
+const APP_VERSION = '1.40';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1436,7 +1451,7 @@ const isMaster = () => Cloud.loggedIn() && !Cloud.isGuest() && MASTER_EMAILS.inc
 const accMode = () => { const m = Cloud.get().mode || 'waiting'; return m === 'personal' ? 'waiting' : m; };
 const LOCKED = () => !EDIT && Cloud.loggedIn() && accMode() === 'seller';
 let EDIT = null, SELF = null, editT = null, editStatus = '';
-const SELLER_PREFS = ['fontScale', 'sortMode', 'historyOrder', 'collapsed', 'cardOrder'];
+const SELLER_PREFS = ['fontScale', 'sortMode', 'historyOrder', 'collapsed', 'cardOrder', 'dashHidden'];
 const docsRoot = () => `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents`;
 const fsStr = (d, k) => d?.fields?.[k]?.stringValue;
 const fsInt = (d, k) => Number(d?.fields?.[k]?.integerValue || 0);
