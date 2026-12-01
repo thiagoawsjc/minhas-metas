@@ -376,33 +376,35 @@ function commTotals(list) {
   const fmt = (k, v) => (k === 'pct' ? fmtIn(Math.round(v * 100) / 100) + '%' : fMoney.format(v));
   return ['pct', 'money'].filter((k) => t[k][1] > 0).map((k) => ({ now: fmt(k, t[k][0]), max: fmt(k, t[k][1]) }));
 }
+const openInd = new Set();
 function metasTable(list) {
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
   let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>Meta dia</th></tr>`;
   const mm = month(ym);
   for (const [ind, r] of list) {
     const dt = r.goal <= 0 ? '—' : r.missing <= 0 ? `<span style="color:${ok}">✓</span>` : `<b style="color:var(--primary)">${esc(dailyText(ind, r, mm).replace(/,00$/, ''))}</b>`;
-    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''} data-a="inddays" data-v="${ind.id}" style="cursor:pointer"><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
+    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''} data-a="inddays" data-v="${ind.id}" style="cursor:pointer"><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span><span class="cv">${openInd.has(ind.id) ? '▴' : '▾'}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
+    if (openInd.has(ind.id)) h += `<tr class="casc"><td colspan="6"><div class="cascin">${indDaysHtml(ind.id, true)}</div></td></tr>`;
   }
-  return h + '</table></div><p class="sub" style="margin:8px 0 0">Toque num indicador para ver o dia a dia.</p></div>';
+  return h + '</table></div><p class="sub" style="margin:8px 0 0">Toque num indicador para abrir as vendas dia a dia.</p></div>';
 }
-function indDaysDialog(id) {
+function indDaysHtml(id, onlySold) {
   const ind = S.indicators.find((x) => x.id === id); if (!ind) return;
   const m = month(ym), t = today(), work = new Set(m.workDays), goal = m.goals[id] ?? 0, acts = actualsFor(m, id);
   const lastDay = ymCmp(ym, t) < 0 ? daysIn(ym) : ymCmp(ym, t) === 0 ? t.d : 0;
   const ok = '#4ADE80', bad = '#F87171';
   let h = `<div class="tblwrap"><table class="mt mt6"><tr><th>Dia</th><th>Meta dia</th><th>Real</th><th>%</th><th>Gap</th></tr>`, sT = 0, sR = 0, n = 0;
   for (let d = 1; d <= lastDay; d++) {
-    const v = m.actuals[d]?.[id]; if (!work.has(d) && v == null) continue;
+    const v = m.actuals[d]?.[id]; if (onlySold ? v == null : (!work.has(d) && v == null)) continue;
     const tg = dayTarget(ind, m, d);
     const real = v ?? 0, pct = tg > 0 ? real / tg * 100 : null, gap = tg != null ? real - tg : null;
     if (tg != null) sT += tg; sR += real; n++;
     h += `<tr><td class="nm">${esc(dayLabel(ym, d))}</td><td>${tg != null ? fmtShort(tg, ind.type) : '—'}</td><td><b>${v != null ? fmtShort(v, ind.type) : '—'}</b></td><td>${pct != null ? lamp(fPct.format(pct) + '%', bandColor(pct)) : '—'}</td><td style="color:${gap == null ? 'inherit' : gap >= 0 ? ok : bad};font-weight:700">${gap == null ? '—' : (gap >= 0 ? '+' : '−') + fmtShort(Math.abs(gap), ind.type)}</td></tr>`;
   }
-  if (!n) h += '<tr><td colspan="5" class="sub">Nenhum dia útil até hoje neste mês.</td></tr>';
+  if (!n) h += `<tr><td colspan="5" class="sub">${onlySold ? 'Nenhuma venda lançada neste mês.' : 'Nenhum dia útil até hoje neste mês.'}</td></tr>`;
   else { if (ind.avg) { const vs = Object.values(acts); sR = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 0; sT = goal > 0 ? goal : 0; } const g = sR - sT, p = sT > 0 ? sR / sT * 100 : null; h += `<tr class="tot"><td class="nm">${ind.avg ? 'Média' : 'Total'}</td><td>${sT ? fmtShort(sT, ind.type) : '—'}</td><td>${fmtShort(sR, ind.type)}</td><td>${p != null ? fPct.format(p) + '%' : '—'}</td><td style="color:${g >= 0 ? ok : bad}">${sT ? (g >= 0 ? '+' : '−') + fmtShort(Math.abs(g), ind.type) : '—'}</td></tr>`; }
   h += '</table></div><p class="sub" style="margin:8px 0 0">Meta dia = quanto precisava vender naquele dia para bater a meta do mês. Gap = real − meta dia (verde sobrou, vermelho faltou).</p>';
-  modal(`${ind.name} · ${monthName(ym)}`, `<div class="row" style="gap:8px;margin:-4px 0 8px">${iconHtml(ind, 'md', true)}<span class="sub" style="margin:0">Meta do mês: <b>${goal > 0 ? fmtShort(goal, ind.type) : '—'}</b></span></div>` + h, [['Fechar', '', null]]);
+  return h;
 }
 function commRulesTable(list) {
   const withL = list.filter(([ind]) => ind.levels?.length); if (!withL.length) return '';
@@ -1151,7 +1153,7 @@ document.addEventListener('click', (e) => {
     case 'horder': choose('Ordenar meses', HIST_ORDERS, S.historyOrder, (i) => { S.historyOrder = i; save(); render(); }); break;
     case 'alldays': showAllDays = !showAllDays; render(); break;
     case 'day': dayDialog(+v); break;
-    case 'inddays': indDaysDialog(v); break;
+    case 'inddays': openInd.has(v) ? openInd.delete(v) : openInd.add(v); { const st = $('#main').scrollTop; render(); $('#main').scrollTop = st; } break;
     case 'dayt': { const d = +v; if (openDays.has(d)) openDays.delete(d); else openDays.add(d); render(); break; }
     case 'dayclear': modal('Limpar dia', `<p>Apagar tudo o que foi lançado em <b>${esc(dayLabel(ym, +v))}</b>?</p>`, [['Cancelar', 'o', null], ['Limpar', 'r', () => { delete month(ym).actuals[+v]; save(); render(); }]]); break;
     case 'copysg': case 'copysgall': {
@@ -1514,7 +1516,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.48';
+const APP_VERSION = '1.49';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
