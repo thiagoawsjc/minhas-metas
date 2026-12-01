@@ -1,0 +1,357 @@
+{
+ "updated": "2026-11-30T12:00:00-03:00",
+ "rows": [
+  {
+   "code": "233149",
+   "name": "BACON EM TABLET",
+   "yq": 2659.1,
+   "yd": "2026-12-25",
+   "oq": 2711.9,
+   "od": "2026-12-18"
+  },
+  {
+   "code": "999858",
+   "name": "BACON EXTRA PERNIL HANS",
+   "yq": 703.9,
+   "yd": "2026-12-27",
+   "oq": 630.4,
+   "od": "2026-12-14"
+  },
+  {
+   "code": "997779",
+   "name": "BACON MANTA COM PELE EDER",
+   "yq": 0,
+   "yd": null,
+   "oq": 15.1,
+   "od": "2026-12-28"
+  },
+  {
+   "code": "997777",
+   "name": "BACON MANTA SEM PELE EDER",
+   "yq": 2749.1,
+   "yd": "2027-01-05",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999840",
+   "name": "COSTELA DEFUMADA HANS",
+   "yq": 239.8,
+   "yd": "2026-12-25",
+   "oq": 18.4,
+   "od": "2026-12-14"
+  },
+  {
+   "code": "233829",
+   "name": "COSTELA SALG DEF SUINO",
+   "yq": 15.4,
+   "yd": "2026-12-25",
+   "oq": 15.2,
+   "od": "2026-12-14"
+  },
+  {
+   "code": "44414",
+   "name": "EMB PEITO DE PERU DEF MARBA",
+   "yq": 1194.7,
+   "yd": "2027-01-12",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "39509",
+   "name": "JERKED BEEF DIANTEIRO 0,425",
+   "yq": 30,
+   "yd": "2027-03-22",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "39510",
+   "name": "JERKED BEEF DIANTEIRO 1 10PC",
+   "yq": 1900,
+   "yd": "2027-03-23",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "39511",
+   "name": "JERKED BEEF DIANTEIRO 5 6PC",
+   "yq": 1650,
+   "yd": "2027-03-22",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999856",
+   "name": "JOELHO DEFUMADO PORCO HANS",
+   "yq": 244.9,
+   "yd": "2027-01-09",
+   "oq": 3.6,
+   "od": "2026-12-15"
+  },
+  {
+   "code": "32383",
+   "name": "LINGUICA TIPO CALABRESA DEFU",
+   "yq": 330,
+   "yd": "2027-01-14",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "32388",
+   "name": "LINGUICA TIPO PAIO",
+   "yq": 6695.5,
+   "yd": "2027-01-03",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999777",
+   "name": "LOMBO CONDIMENTADO PONTA",
+   "yq": 18.2,
+   "yd": "2026-12-27",
+   "oq": 9.9,
+   "od": "2026-12-11"
+  },
+  {
+   "code": "27334",
+   "name": "LOMBO TIPO CANADENSE",
+   "yq": 40.7,
+   "yd": "2027-01-03",
+   "oq": 10.3,
+   "od": "2026-12-28"
+  },
+  {
+   "code": "999853",
+   "name": "LOMBO TP CANADENSE HANS",
+   "yq": 456.4,
+   "yd": "2027-01-02",
+   "oq": 109.3,
+   "od": "2026-12-12"
+  },
+  {
+   "code": "39592",
+   "name": "MORT DEF FATIADA 0,180 12P",
+   "yq": 4.3,
+   "yd": "2026-12-30",
+   "oq": 283,
+   "od": "2026-12-19"
+  },
+  {
+   "code": "44176",
+   "name": "MORT ITALI AZEITONA FATIADA",
+   "yq": 0,
+   "yd": null,
+   "oq": 241.9,
+   "od": "2026-12-23"
+  },
+  {
+   "code": "44177",
+   "name": "MORT ITALI PISTACHE FATIADA",
+   "yq": 0,
+   "yd": null,
+   "oq": 313.2,
+   "od": "2026-12-13"
+  },
+  {
+   "code": "39473",
+   "name": "MORT ITALIANA 2PC",
+   "yq": 586.6,
+   "yd": "2027-01-03",
+   "oq": 20.1,
+   "od": "2026-12-27"
+  },
+  {
+   "code": "39495",
+   "name": "MORT ITALIANA FAT 0,180 12PC",
+   "yq": 291.6,
+   "yd": "2026-12-29",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "995865",
+   "name": "MORT MARBINHA 0,4KG 30PC",
+   "yq": 84,
+   "yd": "2027-01-06",
+   "oq": 792,
+   "od": "2026-12-19"
+  },
+  {
+   "code": "39477",
+   "name": "MORT MARBINHA 1.0 12PC",
+   "yq": 24,
+   "yd": "2027-01-06",
+   "oq": 144,
+   "od": "2026-12-20"
+  },
+  {
+   "code": "39515",
+   "name": "MORT PAULICEIA 5 4PC",
+   "yq": 120.1,
+   "yd": "2027-01-08",
+   "oq": 140.1,
+   "od": "2026-12-22"
+  },
+  {
+   "code": "39472",
+   "name": "MORT ROYAL 2PC",
+   "yq": 85.1,
+   "yd": "2027-01-03",
+   "oq": 85.1,
+   "od": "2026-12-21"
+  },
+  {
+   "code": "39494",
+   "name": "MORT TRAD FAT 0,180 12PC",
+   "yq": 1196.6,
+   "yd": "2026-12-25",
+   "oq": 8.8,
+   "od": "2026-12-16"
+  },
+  {
+   "code": "39468",
+   "name": "MORT TRAD MARBA 4PC",
+   "yq": 81.7,
+   "yd": "2027-01-08",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "39672",
+   "name": "MORTADELA ITALIANA COM AZEITONA",
+   "yq": 4.8,
+   "yd": "2027-01-17",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "39674",
+   "name": "MORTADELA ITALIANA COM PISTACHE",
+   "yq": 4.9,
+   "yd": "2027-01-17",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "233779",
+   "name": "PEITO DE FRANGO EDER",
+   "yq": 10.4,
+   "yd": "2027-01-20",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999844",
+   "name": "PEPPERONI MINI EDER",
+   "yq": 34.4,
+   "yd": "2027-01-27",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "43617",
+   "name": "PRESUNTO COZIDO MARBA 2 PEÇAS",
+   "yq": 68.4,
+   "yd": "2027-01-17",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "998374",
+   "name": "PRESUNTO CRU FATIADO EDER",
+   "yq": 2.6,
+   "yd": "2027-01-17",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "39723",
+   "name": "PRESUNTO TIPO ALEMAO FAT",
+   "yq": 0,
+   "yd": null,
+   "oq": 1.8,
+   "od": "2026-12-12"
+  },
+  {
+   "code": "999852",
+   "name": "PRESUNTO TP ALEMAO HANS",
+   "yq": 2.3,
+   "yd": "2027-01-17",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999801",
+   "name": "PRESUNTO TP ALEMAO PONTA",
+   "yq": 33.8,
+   "yd": "2026-12-26",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999850",
+   "name": "SALAME TP HAMBUR MINI HANS",
+   "yq": 490.7,
+   "yd": "2027-01-26",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999411",
+   "name": "SALAME TP HAMBURGUES PONTAS",
+   "yq": 136.7,
+   "yd": "2026-12-29",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "999842",
+   "name": "SALAME TP ITALIANO EDER",
+   "yq": 616.3,
+   "yd": "2027-01-07",
+   "oq": 3.8,
+   "od": "2026-12-20"
+  },
+  {
+   "code": "999843",
+   "name": "SALAME TP ITALIANO MINI EDER",
+   "yq": 403.9,
+   "yd": "2027-01-27",
+   "oq": 41.6,
+   "od": "2026-12-31"
+  },
+  {
+   "code": "999780",
+   "name": "SALAME TP ITALIANO PONTA",
+   "yq": 43.6,
+   "yd": "2027-01-03",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "997671",
+   "name": "SALSICHA VIENA HANS 3KG",
+   "yq": 60,
+   "yd": "2027-01-02",
+   "oq": 0,
+   "od": null
+  },
+  {
+   "code": "997663",
+   "name": "SALSICHAO C PICLES FAT HANS",
+   "yq": 244.8,
+   "yd": "2027-01-03",
+   "oq": 77.4,
+   "od": "2026-12-13"
+  },
+  {
+   "code": "999778",
+   "name": "SALSICHAO C/ PICLES PONTA",
+   "yq": 45.9,
+   "yd": "2026-12-19",
+   "oq": 0,
+   "od": null
+  }
+ ]
+}
