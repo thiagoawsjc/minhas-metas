@@ -1,6 +1,6 @@
 {
- "versionCode": 21,
- "versionName": "1.19",
- "url": "https://thiagoawsjc.github.io/minhas-metas/android/Minhas%20Metas%20vers%C3%A3o%201.19.apk",
- "notas": "Novo visual escuro (Grafite + Ciano), fonte Inter e logo da empresa em destaque."
+ "versionCode": 22,
+ "versionName": "1.20",
+ "url": "https://thiagoawsjc.github.io/minhas-metas/android/Minhas%20Metas%20vers%C3%A3o%201.20.apk",
+ "notas": "Indicadores do tipo 'quanto menor, melhor' (ex.: inadimplência)."
 }

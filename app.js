@@ -96,7 +96,7 @@ function freshState() {
 }
 function normalize(o) {
   const s = freshState();
-  s.indicators = (o.indicators || []).map((i) => ({ id: String(i.id), name: String(i.name), type: TYPES[i.type] ? i.type : 'NUMERO', 
+  s.indicators = (o.indicators || []).map((i) => ({ id: String(i.id), name: String(i.name), type: TYPES[i.type] ? i.type : 'NUMERO', ...(i.inverse ? { inverse: true } : {}), 
     levels: (i.levels || []).map((l) => ({ pct: Number(l.pct) || 0, value: Number(l.value) || 0, unit: Comm.unitOf(l.unit, i) })).sort((a, b) => a.pct - b.pct) }));
   s.months = {};
   for (const [k, m] of Object.entries(o.months || {})) {
@@ -143,7 +143,9 @@ let tab = 0;
 let showAllDays = false;
 const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['☰', 'Histórico'], ['⚙', 'Config'], ['🏢', 'Empresa'], ['💰', 'Comissão']];
 const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? [0, 1, 6, 3, 4] : [0, 1, 2, 3, 4]);
-const result = (ind, m, mym = ym) => Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today());
+// "Quanto menor, melhor" (ex.: inadimplência): % = meta ÷ realizado; falta = quanto passou do limite
+const invertResult = (r) => ({ ...r, pct: r.goal <= 0 ? 0 : r.done > 0 ? Math.min(r.goal / r.done * 100, 999) : 999, missing: Math.max(r.done - r.goal, 0), dailyNeeded: null, dailyOriginal: null, projection: null });
+const result = (ind, m, mym = ym) => { const r = Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today()); return ind.inverse ? invertResult(r) : r; };
 const bandColor = (pct) => toCss(Calc.bandFor(pct, S.bands)?.color ?? S.palette.primary);
 const iconSrc = (id) => S.icons[id] ? (S.icons[id].startsWith('data:') ? S.icons[id] : 'data:image/png;base64,' + S.icons[id]) : null;
 function iconHtml(ind, cls, placeholder) {
@@ -335,6 +337,7 @@ function commRulesTable(list) {
 function dailyText(ind, r, m) {
   if (r.goal <= 0) return '—';
   if (r.missing <= 0) return 'Meta batida ✓';
+  if (ind.inverse) return 'Baixar ' + fmtVal(r.missing, ind.type);
   if (r.dailyNeeded != null) return fmtVal(r.dailyNeeded, ind.type);
   const e = Calc.compute(ym, m.workDays, 0, r.goal, actualsFor(m, ind.id), today());
   return e.dailyNeeded != null ? fmtVal(e.dailyNeeded, ind.type) : '—';
@@ -515,7 +518,7 @@ function dayLine(ind, v, target) {
     const hit = target <= 0 || v >= target; const pct = target > 0 ? v / target * 100 : 100; const col = bandColor(pct);
     h += pill((hit ? '✓ ' : '✗ ') + (target > 0 ? fmtPct(pct) : 'meta batida'), col) + '</div>';
     h += `<div class="sub" style="margin:2px 0 3px">Lançado: <b style="color:${col}">${fmtVal(v, ind.type)}</b> &nbsp;·&nbsp; Meta dia: <b style="color:var(--text)">${fmtVal(target, ind.type)}</b></div>` + bar(pct, col, 'xs');
-  } else if (v != null) h += `<span class="b">${fmtVal(v, ind.type)}</span></div><div class="sub">Sem meta definida neste mês</div>`;
+  } else if (v != null) h += `<span class="b">${fmtVal(v, ind.type)}</span></div><div class="sub">${ind.inverse ? 'Quanto menor, melhor' : 'Sem meta definida neste mês'}</div>`;
   else h += `<span class="b" style="color:var(--primary);font-size:.87em">Meta dia: ${target != null ? fmtVal(target, ind.type) : '—'}</span></div>`;
   return h + '</div>';
 }
@@ -532,7 +535,7 @@ function lancar() {
     h += `<div class="card day ${isToday ? 'today' : ''}" data-a="day" data-v="${d}" style="padding:10px 14px"><div class="top"><span class="b" style="font-size:1.07em;${isWork ? '' : 'color:var(--text2)'}">${dayLabel(ym, d)}</span>${isToday ? pill('hoje', toCss(S.palette.primary)) : ''}${isWork ? '' : '<span class="sub" style="margin:0">não útil</span>'}<span style="flex:1"></span><span class="b" style="color:var(--primary);font-size:.87em">${has ? 'editar' : '+ lançar'}</span></div>`;
     if (has || isToday) for (const ind of S.indicators) {
       const v = vals[ind.id]; if (v == null && !isToday) continue;
-      h += dayLine(ind, v, Calc.dailyTargetOn(ym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), d));
+      h += dayLine(ind, v, ind.inverse ? null : Calc.dailyTargetOn(ym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), d));
     }
     h += '</div>';
   }
@@ -595,6 +598,7 @@ function indicatorDialog(existing) {
   const lv = (existing?.levels || []).map((l) => ({ ...l }));
   const body = `<label class="f">Nome do indicador</label><input class="txt" id="indname" value="${esc(existing?.name ?? '')}" placeholder="Ex.: Faturamento, Clientes novos, Ticket médio">
     <label class="f" style="margin-top:14px">Tipo de valor</label><div id="types"></div>
+    <label class="row" style="margin-top:12px;gap:8px;cursor:pointer"><input type="checkbox" id="indinv" ${existing?.inverse ? 'checked' : ''} style="width:20px;height:20px"><span>Quanto menor, melhor <span class="sub">(ex.: inadimplência)</span></span></label>
     <label class="f" style="margin-top:14px">Meta de ${monthName(ym)}</label><input class="num" inputmode="decimal" id="indgoal" value="${esc(fmtIn(existing ? month(ym).goals[existing.id] : null))}" placeholder="0">
     <h3 style="margin-top:18px">Comissão</h3>${EDIT ? '<p class="sub"><b>Vale igual para todos os vendedores da empresa.</b></p>' : ''}<p class="sub">Quanto você ganha ao atingir cada % da meta. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Em cada nível, escolha se o ganho é valor fixo (R$), percentual (%) ou pelo realizado. Deixe sem níveis se este indicador não paga comissão.</p>
     <div id="clevels"></div><button class="btn o" data-x="addlv" style="margin-top:6px">+ Adicionar nível</button>` +
@@ -605,6 +609,7 @@ function indicatorDialog(existing) {
       const n = $('#indname', sh).value.trim();
       if (!n) { $('#indname', sh).placeholder = 'Informe um nome'; $('#indname', sh).focus(); return false; }
       let ind = existing; if (ind) { ind.name = n; ind.type = type; } else { ind = { id: newId(), name: n, type }; S.indicators.push(ind); }
+      if ($('#indinv', sh).checked) ind.inverse = true; else delete ind.inverse;
       delete ind.commMode; delete ind.commPct; ind.levels = lv.filter((l) => l.pct > 0).sort((a, b) => a.pct - b.pct);
       const gv = parseNumber($('#indgoal', sh).value); const gm = month(ym); if (gv == null) delete gm.goals[ind.id]; else gm.goals[ind.id] = gv;
       save(); render();
@@ -863,7 +868,7 @@ function dayHistory(k) {
   let b = days.length ? '' : '<p class="muted">Nenhum lançamento neste mês.</p>';
   for (const d of days) {
     b += `<div class="b" style="padding-top:10px">${dayLabel(mym, d)}</div>`;
-    for (const ind of S.indicators) { const v = md.actuals[d]?.[ind.id]; if (v == null) continue; b += dayLine(ind, v, Calc.dailyTargetOn(mym, md.workDays, md.daysBefore, md.goals[ind.id] ?? 0, actualsFor(md, ind.id), d)); }
+    for (const ind of S.indicators) { const v = md.actuals[d]?.[ind.id]; if (v == null) continue; b += dayLine(ind, v, ind.inverse ? null : Calc.dailyTargetOn(mym, md.workDays, md.daysBefore, md.goals[ind.id] ?? 0, actualsFor(md, ind.id), d)); }
   }
   b += '<p class="sub" style="margin-top:10px">✓ = bateu a meta dia daquele dia. Meta dia = o que faltava ÷ dias úteis restantes até a data-alvo.</p>';
   modal(`Dia a dia · ${monthName(mym)}`, b, [['Fechar', '', null]]);
@@ -1323,7 +1328,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.26';
+const APP_VERSION = '1.27';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
