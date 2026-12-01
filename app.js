@@ -995,7 +995,10 @@ function historico() {
   withAvg.sort(o === 1 ? (a, b) => ymCmp(a[0], b[0]) : o === 2 ? (a, b) => b[3] - a[3] : o === 3 ? (a, b) => a[3] - b[3] : (a, b) => ymCmp(b[0], a[0]));
   let h = `<div class="row" style="margin-bottom:6px"><span class="muted">Meses:</span><button class="btn o" data-a="horder">${HIST_ORDERS[o]} ▾</button></div>` + sortSelector();
   for (const [mym, , rs, avg] of withAvg) {
-    h += `<div class="card"><div class="top"><span class="n">${monthName(mym)}</span><span class="sub" style="margin:0">média</span>${lamp(fmtPct(avg), bandColor(avg))}</div><div style="height:6px"></div>`;
+    const g = rs.filter((x) => x[1].goal > 0).map((x) => x[1].pct), cnt = [g.filter((p) => p >= 100).length, g.filter((p) => p >= 95 && p < 100).length, g.filter((p) => p >= 90 && p < 95).length, g.filter((p) => p < 90).length];
+    const FX = [['100%', '#22C55E'], ['95%', '#A3E635'], ['90%', '#FBBF24'], ['< 90%', '#F87171']];
+    h += `<div class="card"><div class="top"><span class="n">${monthName(mym)}</span><span class="sub" style="margin:0">${g.length} metas</span></div>
+      <div class="hfx">${FX.map(([l, c], i) => `<div style="--fc:${c}"><b>${cnt[i]}</b><span>${l}</span></div>`).join('')}</div><div style="height:6px"></div>`;
     h += '<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th></tr>';
     for (const [ind, r] of sorted(rs, S.sortMode))
       h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td></tr>`;
@@ -1511,7 +1514,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.47';
+const APP_VERSION = '1.48';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
