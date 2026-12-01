@@ -134,6 +134,7 @@ function normalize(o) {
   s.fontFamily = FONTS.includes(o.fontFamily) ? o.fontFamily : 'Inter';
   s.logoPos = ['left', 'center', 'right'].includes(o.logoPos) ? o.logoPos : 'center';
   s.logoSize = Math.min(180, Math.max(48, Number(o.logoSize) || 96));
+  s.pulse = Math.min(10, Math.max(0, o.pulse == null ? 6 : Math.round(Number(o.pulse)) || 0));
   s.companyColor = (o.companyColor | 0) || 0;
   s.cardOrder = (o.cardOrder && typeof o.cardOrder === 'object') ? JSON.parse(JSON.stringify(o.cardOrder)) : {};
   s.companySize = Number(o.companySize) || 16;
@@ -191,7 +192,16 @@ function sorted(list, mode) {
 }
 
 // ======================================================= tema e esqueleto
+// Intensidade do pulso do mês (0 = desligado, 10 = forte)
+const PULSE_NAMES = ['Desligado', 'Bem fraco', 'Fraco', 'Fraco', 'Médio', 'Médio', 'Normal', 'Forte', 'Forte', 'Muito forte', 'Máximo'];
+function applyPulse(n) {
+  const r = document.documentElement.style, k = n / 6;
+  r.setProperty('--pls', (1 + 0.13 * k).toFixed(3)); r.setProperty('--plg', Math.min(1, 0.6 * k).toFixed(2));
+  r.setProperty('--plb', Math.round(28 * k) + 'px'); r.setProperty('--pld', (1.4 + (10 - n) * 0.08).toFixed(2) + 's');
+  document.body.classList.toggle('nopulse', n === 0);
+}
 function applyTheme() {
+  applyPulse(S.pulse ?? 6);
   S.palette = { ...THEME }; S.companyColor = 0;
   const p = S.palette, r = document.documentElement.style;
   r.setProperty('--primary', toCss(p.primary)); r.setProperty('--on-primary', contrastOn(p.primary));
@@ -343,7 +353,7 @@ function metasTable(list) {
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
   let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th></tr>`;
   for (const [ind, r] of list) {
-    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td></tr>`;
+    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''}><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td></tr>`;
   }
   return h + '</table></div></div>';
 }
@@ -924,6 +934,7 @@ function cores() {
     `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn o" data-a="logo">${S.companyLogo ? 'Trocar logo' : 'Escolher logo'}</button>${S.companyLogo ? '<button class="btn r" data-a="logorm">Remover logo</button>' : ''}</div></div>
     <div class="row" style="margin-top:12px"><span style="flex:1">Posição do logo</span><span class="seg">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([k, l]) => `<button data-a="logopos" data-v="${k}" class="${S.logoPos === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="row" style="margin-top:8px"><span style="flex:1">Tamanho do logo</span><button class="btn o" data-a="logosize" data-v="-12">−</button><b style="min-width:52px;text-align:center">${S.logoSize}px</b><button class="btn o" data-a="logosize" data-v="12">+</button></div>
+    <label class="f" style="margin-top:12px">Intensidade do pulso</label><div class="row"><input type="range" id="pulse" min="0" max="10" step="1" value="${S.pulse ?? 6}" style="flex:1;accent-color:var(--primary)"><b id="pulsev" style="min-width:96px;text-align:right">${PULSE_NAMES[S.pulse ?? 6]}</b></div><p class="sub" style="margin:2px 0 0">Vale para o mês no topo e para as metas abaixo de 100% no Painel.</p>
     <label class="f" style="margin-top:12px">Fonte do app</label><p class="sub">Vale para todas as telas desta empresa.</p>
     <div class="fontgrid">${FONTS.map((f) => `<button data-a="fontfam" data-v="${f}" class="${S.fontFamily === f ? 'on' : ''}" style="font-family:'${f}',sans-serif"><b>${f}</b><small>${FONT_INFO[f][0]}</small><span>Metas 12.570 · 81,4%</span></button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Banner do topo</label><p class="sub">Imagem larga que aparece no fundo do topo do app (ex.: 1200 × 400).</p>
@@ -950,6 +961,7 @@ function paintPreview() {
   el.innerHTML = [30, 60, 75, 85, 95, 100, 120].map((x) => pill(x + '%', bandColor(x))).join('');
 }
 afterRender[4] = () => {
+  const pr = $('#pulse'); if (pr) { pr.addEventListener('input', () => { const n = +pr.value; applyPulse(n); $('#pulsev').textContent = PULSE_NAMES[n]; }); pr.addEventListener('change', () => { S.pulse = +pr.value; save(); }); }
   if (EDIT || !LOCKED()) FONTS.forEach(loadFont);
   paintPreview();
   const cn = $('#compname');
@@ -1389,7 +1401,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.36';
+const APP_VERSION = '1.38';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
