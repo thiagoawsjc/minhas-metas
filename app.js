@@ -113,7 +113,7 @@ function freshState() {
 }
 function normalize(o) {
   const s = freshState();
-  s.indicators = (o.indicators || []).map((i) => ({ id: String(i.id), name: String(i.name), type: TYPES[i.type] ? i.type : 'NUMERO', ...(i.inverse ? { inverse: true } : {}), 
+  s.indicators = (o.indicators || []).map((i) => ({ id: String(i.id), name: String(i.name), type: TYPES[i.type] ? i.type : 'NUMERO', ...(i.inverse ? { inverse: true } : {}), ...(i.allOrNothing ? { allOrNothing: true } : {}), 
     levels: (i.levels || []).map((l) => ({ pct: Number(l.pct) || 0, value: Number(l.value) || 0, unit: Comm.unitOf(l.unit, i) })).sort((a, b) => a.pct - b.pct) }));
   s.months = {};
   for (const [k, m] of Object.entries(o.months || {})) {
@@ -166,7 +166,9 @@ const TABS = [['▦', 'Painel'], ['✎', 'Lançar venda'], ['◎', 'Metas'], ['�
 const visibleTabs = () => (EDIT ? [5, 2, 4] : LOCKED() ? [0, 1, 6, 3, 4] : [0, 1, 2, 3, 4]);
 // "Quanto menor, melhor" (ex.: inadimplência): % = meta ÷ realizado; falta = quanto passou do limite
 const invertResult = (r) => ({ ...r, pct: r.goal <= 0 ? 0 : r.done > 0 ? Math.min(r.goal / r.done * 100, 999) : 999, missing: Math.max(r.done - r.goal, 0), dailyNeeded: null, dailyOriginal: null, projection: null });
-const result = (ind, m, mym = ym) => { const r = Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today()); return ind.inverse ? invertResult(r) : r; };
+// Tudo ou nada: bateu a meta = 100%, não bateu = 0% (com "quanto menor, melhor": até a meta = 100%, acima = 0%)
+const allOrNothing = (ind, r) => { if (r.goal <= 0) return r; const ok = ind.inverse ? r.done <= r.goal : r.done >= r.goal; return { ...r, pct: ok ? 100 : 0 }; };
+const result = (ind, m, mym = ym) => { let r = Calc.compute(mym, m.workDays, m.daysBefore, m.goals[ind.id] ?? 0, actualsFor(m, ind.id), today()); if (ind.inverse) r = invertResult(r); return ind.allOrNothing ? allOrNothing(ind, r) : r; };
 const bandColor = (pct) => toCss(Calc.bandFor(pct, S.bands)?.color ?? S.palette.primary);
 const iconSrc = (id) => S.icons[id] ? (S.icons[id].startsWith('data:') ? S.icons[id] : 'data:image/png;base64,' + S.icons[id]) : null;
 function iconHtml(ind, cls, placeholder) {
@@ -299,12 +301,12 @@ function comissaoTab() {
   const m = month(ym);
   if (!S.indicators.length) return '<div class="card"><h3>Nenhum indicador cadastrado.</h3><p class="sub">O gestor ainda não cadastrou os indicadores da sua empresa.</p></div>';
   const list = S.indicators.map((i) => [i, result(i, m)]);
-  const withC = list.filter(([ind, r]) => Comm.compute(ind.levels || [], r.goal, r.done, ind.type));
+  const withC = list.filter(([ind, r]) => Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct));
   if (!withC.length) return '<div class="card"><h3>💰 Comissão</h3><p class="sub">O gestor ainda não cadastrou comissão para os seus indicadores.</p></div>';
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
   let h = `<div class="card"><h3>💰 Minha comissão em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
   for (const [ind, r] of withC) {
-    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type);
+    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct);
     h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? ok : t2}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
   }
   const tot = commTotals(list);
@@ -330,7 +332,7 @@ function commTotals(list) {
   // soma separada: % (unidade 1) e R$ (as outras). Possível = ganho do nível mais alto ao bater a meta dele.
   const t = { pct: [0, 0], money: [0, 0] };
   for (const [ind, r] of list) {
-    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type); if (!c) continue;
+    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct); if (!c) continue;
     const k = c.top.unit === 1 ? 'pct' : 'money';
     t[k][0] += c.current; t[k][1] += Math.max(Comm.gain(c.top, r.goal * c.top.pct / 100, ind.type), c.level === c.top ? c.current : 0);
   }
@@ -341,7 +343,7 @@ function metasTable(list) {
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
   let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>💰</th></tr>`;
   for (const [ind, r] of list) {
-    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type);
+    const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct);
     const cm = c ? `<b style="color:${c.level ? ok : t2}">${esc(c.level ? c.nowText : Comm.gainText(c.top, ind.type).replace(' das vendas', '').replace(' por unidade', '/un'))}</b>` : '—';
     h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${cm}</td></tr>`;
   }
@@ -371,7 +373,7 @@ const loadImg = (src) => new Promise((res) => { if (!src) return res(null); cons
 async function drawDashboard(land) {
   const m = month(ym), pal = S.palette;
   const list = sorted(S.indicators.map((i) => [i, result(i, m)]), S.sortMode);
-  const items = await Promise.all(list.map(async ([ind, r]) => ({ ind, r, icon: await loadImg(iconSrc(ind.id)), daily: dailyText(ind, r, m), comm: Comm.compute(ind.levels || [], r.goal, r.done, ind.type) })));
+  const items = await Promise.all(list.map(async ([ind, r]) => ({ ind, r, icon: await loadImg(iconSrc(ind.id)), daily: dailyText(ind, r, m), comm: Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct) })));
   const logo = await loadImg(S.companyLogo ? 'data:image/png;base64,' + S.companyLogo : null);
   const W = land ? 1920 : 1080, pad = 40, gap = 22, cols = land ? 2 : 1;
   const withGoal = items.filter((i) => i.r.goal > 0), comms = items.map((i) => i.comm).filter(Boolean);
@@ -461,9 +463,9 @@ const Comm = {
   gainText: (l, type) => (l.unit === 1 ? fmtIn(l.value) + '%' : l.unit === 2 ? (type === 'MOEDA' ? fmtIn(l.value) + '% das vendas' : fMoney.format(l.value) + ' por unidade') : fMoney.format(l.value)),
   levelText: (l, type) => `A partir de ${fmtIn(l.pct)}% da meta → ` + Comm.gainText(l, type),
   summary: (levels, type) => [...levels].sort((a, b) => a.pct - b.pct).map((l) => `${fmtIn(l.pct)}% → ` + Comm.gainText(l, type)).join(' · '),
-  compute(levels, goal, done, type) {
+  compute(levels, goal, done, type, rpct) {
     if (!levels.length || goal <= 0) return null;
-    const sorted = [...levels].sort((a, b) => a.pct - b.pct), pct = done / goal * 100;
+    const sorted = [...levels].sort((a, b) => a.pct - b.pct), pct = rpct ?? done / goal * 100;
     const level = [...sorted].reverse().find((l) => pct >= l.pct) || null, next = sorted.find((l) => l.pct > pct) || null, top = sorted[sorted.length - 1];
     const current = level ? Comm.gain(level, done, type) : 0;
     return { level, next, top, current, missingForNext: next ? Math.max(0, goal * next.pct / 100 - done) : 0,
@@ -497,7 +499,7 @@ function commissionSummary(comms) {
   return h + '</div>';
 }
 function commissionBox(ind, r) {
-  const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type); if (!c) return '';
+  const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct); if (!c) return '';
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
   let h = `<div class="goalbox" style="background:${ok}1A"><div class="b">💰 Comissão</div>` + row('Ganhando agora', c.nowText, { b: 1, c: c.current > 0 ? ok : t2 }) +
     `<p class="sub" style="margin:0">${c.level ? 'Nível atingido: ' + esc(Comm.levelText(c.level, ind.type)) : `Ainda não chegou no 1º nível (${fmtIn(Math.min(...ind.levels.map((l) => l.pct)))}% da meta)`}</p>`;
@@ -626,6 +628,7 @@ function indicatorDialog(existing) {
   const body = `<label class="f">Nome do indicador</label><input class="txt" id="indname" value="${esc(existing?.name ?? '')}" placeholder="Ex.: Faturamento, Clientes novos, Ticket médio">
     <label class="f" style="margin-top:14px">Tipo de valor</label><div id="types"></div>
     <label class="row" style="margin-top:12px;gap:8px;cursor:pointer"><input type="checkbox" id="indinv" ${existing?.inverse ? 'checked' : ''} style="width:20px;height:20px"><span>Quanto menor, melhor <span class="sub">(ex.: inadimplência)</span></span></label>
+    <label class="row" style="margin-top:8px;gap:8px;cursor:pointer"><input type="checkbox" id="indaon" ${existing?.allOrNothing ? 'checked' : ''} style="width:20px;height:20px"><span>Tudo ou nada <span class="sub">(bateu a meta = 100%, não bateu = 0%)</span></span></label>
     <label class="f" style="margin-top:14px">Meta de ${monthName(ym)}</label><input class="num" inputmode="decimal" id="indgoal" value="${esc(fmtIn(existing ? month(ym).goals[existing.id] : null))}" placeholder="0">
     <h3 style="margin-top:18px">Comissão</h3>${EDIT ? '<p class="sub"><b>Vale igual para todos os vendedores da empresa.</b></p>' : ''}<p class="sub">Quanto você ganha ao atingir cada % da meta. Ex.: 90% da meta → R$ 300; 100% → R$ 500. Em cada nível, escolha se o ganho é valor fixo (R$), percentual (%) ou pelo realizado. Deixe sem níveis se este indicador não paga comissão.</p>
     <div id="clevels"></div><button class="btn o" data-x="addlv" style="margin-top:6px">+ Adicionar nível</button>` +
@@ -637,6 +640,7 @@ function indicatorDialog(existing) {
       if (!n) { $('#indname', sh).placeholder = 'Informe um nome'; $('#indname', sh).focus(); return false; }
       let ind = existing; if (ind) { ind.name = n; ind.type = type; } else { ind = { id: newId(), name: n, type }; S.indicators.push(ind); }
       if ($('#indinv', sh).checked) ind.inverse = true; else delete ind.inverse;
+      if ($('#indaon', sh).checked) ind.allOrNothing = true; else delete ind.allOrNothing;
       delete ind.commMode; delete ind.commPct; ind.levels = lv.filter((l) => l.pct > 0).sort((a, b) => a.pct - b.pct);
       const gv = parseNumber($('#indgoal', sh).value); const gm = month(ym); if (gv == null) delete gm.goals[ind.id]; else gm.goals[ind.id] = gv;
       save(); render();
@@ -1389,7 +1393,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.32';
+const APP_VERSION = '1.33';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
