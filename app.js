@@ -352,9 +352,11 @@ function commTotals(list) {
 }
 function metasTable(list) {
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
-  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th></tr>`;
+  let h = `<div class="card"><h3>◎ Minhas metas em ${monthName(ym)}</h3><div class="tblwrap"><table class="mt mt6"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th><th>Falta</th><th>Meta dia</th></tr>`;
+  const mm = month(ym);
   for (const [ind, r] of list) {
-    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''}><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td></tr>`;
+    const dt = r.goal <= 0 ? '—' : r.missing <= 0 ? `<span style="color:${ok}">✓</span>` : `<b style="color:var(--primary)">${esc(dailyText(ind, r, mm).replace(/,00$/, ''))}</b>`;
+    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''}><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
   }
   return h + '</table></div></div>';
 }
@@ -1436,7 +1438,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.41';
+const APP_VERSION = '1.42';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
