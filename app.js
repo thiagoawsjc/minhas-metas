@@ -347,14 +347,14 @@ function comissaoTab() {
   if (!withC.length) return '<div class="card"><h3>💰 Comissão</h3><p class="sub">O gestor ainda não cadastrou comissão para os seus indicadores.</p></div>';
   const ok = bandColor(1000), t2 = toCss(S.palette.textSecondary);
   const tot0 = commTotals(list), gate = gateInfo(list), gc = gate.ok ? '#22C55E' : '#F87171';
-  let h = `<div class="card"><h3>💰 Minha comissão${tot0.length ? `<span class="csum">${tot0.map((x) => `<i style="--fc:${gc}">${x.now}</i>`).join('')}</span>` : ''}</h3>` +
-    (gate.has ? `<div class="gatebar" style="--fc:${gc}">${gate.ok ? '🔓' : '🔒'} <b>${esc(gate.names.join(', '))}</b> ${gate.ok ? 'batido: comissão liberada.' : 'não batido: comissão zerada até bater a meta.'}</div>` : '') + `<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
+  let h = `<div class="card"><h3>💰 Minha comissão${tot0.length ? `<span class="csum">${tot0.map((x) => `<i style="--fc:${gc}">${x.raw}${gate.ok ? '' : ' 🔒'}</i>`).join('')}</span>` : ''}</h3>` +
+    (gate.has ? `<div class="gatebar" style="--fc:${gc}">${gate.ok ? '🔓' : '🔒'} <b>${esc(gate.names.join(', '))}</b> ${gate.ok ? 'batido: comissão liberada.' : 'não batido: a comissão em vermelho está perdida até bater a meta.'}</div>` : '') + `<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
   for (const [ind, r] of withC) {
     const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct);
-    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? (gate.ok ? ok : '#F87171') : t2};${c.level && !gate.ok ? 'text-decoration:line-through' : ''}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
+    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? (gate.ok ? ok : '#F87171') : t2}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
   }
   const tot = commTotals(list);
-  if (tot.length) h += `<tr class="tot"><td class="nm" colspan="2">Total</td><td style="color:${gc}">${tot.map((x) => x.now).join('<br>')}</td><td>${tot.map((x) => x.max).join('<br>')}</td></tr>`;
+  if (tot.length) h += `<tr class="tot"><td class="nm" colspan="2">Total</td><td style="color:${gc}">${tot.map((x) => x.raw).join('<br>')}${gate.ok ? '' : ' 🔒<div style="font-size:.75em;font-weight:600">perdida</div>'}</td><td>${tot.map((x) => x.max).join('<br>')}</td></tr>`;
   h += '</table></div><p class="sub" style="margin:8px 0 0">Verde = já está ganhando. Máximo = quanto ganha se bater o nível mais alto.</p></div>';
   return h + commRulesTable(list);
 }
@@ -448,7 +448,7 @@ async function drawDashboard(land) {
   const items = await Promise.all(list.map(async ([ind, r]) => ({ ind, r, icon: await loadImg(iconSrc(ind.id)), daily: dailyText(ind, r, m), comm: Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct) })));
   const logo = await loadImg(S.companyLogo ? 'data:image/png;base64,' + S.companyLogo : null);
   const W = land ? 1920 : 1080, pad = 40, gap = 22, cols = land ? 2 : 1;
-  const dGate = gateInfo(S.indicators.map((i) => [i, result(i, m)])); if (!dGate.ok) for (const it of items) if (it.comm) it.comm = { ...it.comm, current: 0, level: null, nowText: Comm.fmt(0, it.comm.top) + ' 🔒' };
+  const dGate = gateInfo(S.indicators.map((i) => [i, result(i, m)])); if (!dGate.ok) for (const it of items) if (it.comm) it.comm = { ...it.comm, nowText: it.comm.nowText + ' 🔒 perdida' };
   const withGoal = items.filter((i) => i.r.goal > 0), comms = items.map((i) => i.comm).filter(Boolean);
   const avg = withGoal.length ? withGoal.reduce((a, i) => a + i.r.pct, 0) / withGoal.length : 0;
   const tiles = [['% médio das metas', fmtPct(avg), bandColor(avg)], ['Metas batidas', `${withGoal.filter((i) => i.r.missing <= 0).length} de ${withGoal.length}`, toCss(pal.text)]];
@@ -1541,7 +1541,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.53';
+const APP_VERSION = '1.54';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
