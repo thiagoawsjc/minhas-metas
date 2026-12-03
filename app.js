@@ -82,6 +82,9 @@ const PRESETS = [
   ['Escuro', [0xFF26A69A, 0xFF121212, 0xFF1F1F1F, 0xFFEDEDED, 0xFFA0A0A0]],
 ].map(([n, a]) => [n, { primary: a[0] | 0, background: a[1] | 0, card: a[2] | 0, text: a[3] | 0, textSecondary: a[4] | 0 }]);
 // Tema único do app (Grafite + Ciano), igual para todas as empresas
+const THEME_LIGHT = { primary: 0xFF0891B2 | 0, background: 0xFFF2F4F7 | 0, card: 0xFFFFFFFF | 0, text: 0xFF151A21 | 0, textSecondary: 0xFF5B6573 | 0 };
+const TEMA_KEY = 'minhas-metas-tema';
+let LIGHT = (() => { try { return localStorage.getItem(TEMA_KEY) === 'claro'; } catch (e) { return false; } })();
 const THEME = { primary: 0xFF22D3EE | 0, background: 0xFF0E1116 | 0, card: 0xFF171B22 | 0, text: 0xFFE8EDF3 | 0, textSecondary: 0xFF8B95A3 | 0 };
 // Fontes que o administrador pode escolher (Google Fonts)
 const FONT_INFO = {
@@ -229,7 +232,8 @@ function applyPulse(n) {
 }
 function applyTheme() {
   applyPulse(S.pulse ?? 6);
-  S.palette = { ...THEME }; S.companyColor = 0;
+  S.palette = { ...(LIGHT ? THEME_LIGHT : THEME) }; S.companyColor = 0;
+  document.body.classList.toggle('light', LIGHT);
   const p = S.palette, r = document.documentElement.style;
   r.setProperty('--primary', toCss(p.primary)); r.setProperty('--on-primary', contrastOn(p.primary));
   r.setProperty('--bg', toCss(p.background)); r.setProperty('--card', toCss(p.card));
@@ -239,7 +243,7 @@ function applyTheme() {
   r.setProperty('--track', dark ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.1)');
   r.setProperty('--fs', S.fontScale);
   loadFont(S.fontFamily); r.setProperty('--font', `'${S.fontFamily}'`);
-  document.querySelector('meta[name=theme-color]').content = '#11161D';
+  document.querySelector('meta[name=theme-color]').content = LIGHT ? '#FFFFFF' : '#11161D';
 }
 
 const NAVKEY = 'minhas-metas-tela';
@@ -252,9 +256,9 @@ function render() {
   const logo = '';
   const lh = tab === 0 ? S.logoSize : Math.round(S.logoSize / 2);
   const bigLogo = S.companyLogo ? `<div class="biglogo pos-${S.logoPos}" style="--lh:${lh}px"><img src="data:image/png;base64,${S.companyLogo}" alt=""></div>` : '';
-  $('#hdr').style.backgroundImage = S.companyBanner ? `linear-gradient(rgba(14,17,22,.25),rgba(14,17,22,.88)),url(data:image/jpeg;base64,${S.companyBanner})` : '';
+  $('#hdr').style.backgroundImage = S.companyBanner ? `${LIGHT ? 'linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.9))' : 'linear-gradient(rgba(14,17,22,.25),rgba(14,17,22,.88))'},url(data:image/jpeg;base64,${S.companyBanner})` : '';
   const title = S.companyName.trim() || 'Minhas Metas';
-  $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="syncnow" title="Sincronizar" aria-label="Sincronizar">⟳</button>' : ''}${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
+  $('#hdr').innerHTML = bigLogo + `<div class="toprow">${logo}<div style="flex:1;min-width:0"><div class="t" style="font-weight:700;font-size:calc(${S.companySize}px*var(--fs));line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;${S.companyColor ? 'color:' + toCss(S.companyColor) : ''}">${esc(title)}</div>${Cloud.loggedIn() ? `<div style="font-size:calc(12px*var(--fs));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">👤 ${esc(Cloud.get().name || Cloud.get().email)}</div>` : ''}</div><button class="fbtn" data-a="theme" title="Tela clara ou escura" aria-label="Tela clara ou escura">${LIGHT ? '🌙' : '☀️'}</button><button class="fbtn" data-a="font" data-v="-1">A−</button><button class="fbtn" data-a="font" data-v="1">A+</button>${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="syncnow" title="Sincronizar" aria-label="Sincronizar">⟳</button>' : ''}${Cloud.loggedIn() && !EDIT ? '<button class="fbtn" data-a="logout" style="background:var(--primary);color:#04121A;border-color:var(--primary)">Sair</button>' : ''}</div>` +
     (tab !== 4 ? `<div class="month"><button data-a="prev" aria-label="Mês anterior">‹</button><div class="name" data-a="now"><span data-a="now">${monthName(ym)}</span></div><button data-a="next" aria-label="Próximo mês">›</button></div>` +
       (isNow ? '' : '<div class="hint">Toque no mês para voltar ao mês atual</div>') : '');
   $('#nav').className = 'ns' + String(S.navStyle || '4');
@@ -1169,6 +1173,7 @@ document.addEventListener('click', (e) => {
     case 'prev': ym = addMonths(ym, -1); render(); break;
     case 'next': ym = addMonths(ym, 1); render(); break;
     case 'now': ym = nowYm(); render(); break;
+    case 'theme': LIGHT = !LIGHT; try { localStorage.setItem(TEMA_KEY, LIGHT ? 'claro' : 'escuro'); } catch (e) {} render(); break;
     case 'font': {
       const ns = +v === 0 ? 1 : Math.min(1.8, Math.max(0.8, Math.round((S.fontScale + 0.1 * +v) * 10) / 10));
       S.fontScale = ns; save(); render(); toast(`Fonte: ${Math.round(ns * 100)}%`); break;
@@ -1542,7 +1547,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.55';
+const APP_VERSION = '1.56';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
