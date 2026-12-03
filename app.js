@@ -351,7 +351,7 @@ function comissaoTab() {
     (gate.has ? `<div class="gatebar" style="--fc:${gc}">${gate.ok ? '🔓' : '🔒'} <b>${esc(gate.names.join(', '))}</b> ${gate.ok ? 'batido: comissão liberada.' : 'não batido: a comissão em vermelho está perdida até bater a meta.'}</div>` : '') + `<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>%</th><th>Ganhando</th><th>Máximo</th></tr>`;
   for (const [ind, r] of withC) {
     const c = Comm.compute(ind.levels || [], r.goal, r.done, ind.type, r.pct);
-    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? (gate.ok ? ok : '#F87171') : t2}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
+    h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${indName(ind)}</span></div></td><td>${lamp(fPct.format(r.pct) + '%', bandColor(r.pct))}</td><td><b style="color:${c.level ? (gate.ok ? ok : '#F87171') : t2}">${esc(c.nowText)}</b></td><td>${esc(c.maxText)}</td></tr>`;
   }
   const tot = commTotals(list);
   if (tot.length) h += `<tr class="tot"><td class="nm" colspan="2">Total</td><td style="color:${gc}">${tot.map((x) => x.raw).join('<br>')}${gate.ok ? '' : ' 🔒<div style="font-size:.75em;font-weight:600">perdida</div>'}</td><td>${tot.map((x) => x.max).join('<br>')}</td></tr>`;
@@ -372,6 +372,7 @@ function painel() {
 // Tabela "Minhas metas": uma linha por indicador (Meta, Real, %, Falta, comissão) e o total de comissão
 const fmtShort = (v, t) => (t === 'PERCENTUAL' ? fNum.format(v) + '%' : fNum.format(v));
 // Trava da comissão: indicadores marcados com "gate" precisam bater 100%, senão a comissão do mês zera
+const indName = (ind) => esc(ind.name) + (ind.gate ? ' <span title="Meta-chave: trava a comissão">🔑</span>' : '');
 const gateInfo = (list) => { const g = list.filter(([ind, r]) => ind.gate && r.goal > 0); return { has: g.length > 0, ok: g.every(([, r]) => r.pct >= 100), names: g.map(([ind]) => ind.name) }; };
 function hComm(rs) {
   const tot = commTotals(rs); if (!tot.length) return '';
@@ -399,7 +400,7 @@ function metasTable(list) {
   const mm = month(ym);
   for (const [ind, r] of list) {
     const dt = r.goal <= 0 ? '—' : r.missing <= 0 ? `<span style="color:${ok}">✓</span>` : `<b style="color:var(--primary)">${esc(dailyText(ind, r, mm).replace(/,00$/, ''))}</b>`;
-    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''} data-a="inddays" data-v="${ind.id}" style="cursor:pointer"><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span><span class="cv">${openInd.has(ind.id) ? '▴' : '▾'}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
+    h += `<tr${r.goal > 0 && r.pct < 100 ? ' class="low"' : ''} data-a="inddays" data-v="${ind.id}" style="cursor:pointer"><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${indName(ind)}</span><span class="cv">${openInd.has(ind.id) ? '▴' : '▾'}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td><td>${r.goal <= 0 ? '—' : r.missing > 0 ? fmtShort(r.missing, ind.type) : `<span style="color:${ok}">✓</span>`}</td><td>${dt}</td></tr>`;
     if (openInd.has(ind.id)) h += `<tr class="casc"><td colspan="6"><div class="cascin">${indDaysHtml(ind.id, true)}</div></td></tr>`;
   }
   return h + '</table></div><p class="sub" style="margin:8px 0 0">Toque num indicador para abrir as vendas dia a dia.</p></div>';
@@ -425,7 +426,7 @@ function indDaysHtml(id, onlySold) {
 function commRulesTable(list) {
   const withL = list.filter(([ind]) => ind.levels?.length); if (!withL.length) return '';
   let h = '<div class="card"><h3>📋 Como eu ganho comissão</h3><p class="sub">Regra da empresa, igual para todos.</p><div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>A partir de</th><th>Ganho</th></tr>';
-  for (const [ind] of withL) [...ind.levels].sort((a, b) => a.pct - b.pct).forEach((l, i) => { h += `<tr><td class="nm">${i ? '' : esc(ind.name)}</td><td>${fmtIn(l.pct)}% da meta</td><td><b>${esc(Comm.gainText(l, ind.type))}</b></td></tr>`; });
+  for (const [ind] of withL) [...ind.levels].sort((a, b) => a.pct - b.pct).forEach((l, i) => { h += `<tr><td class="nm">${i ? '' : indName(ind)}</td><td>${fmtIn(l.pct)}% da meta</td><td><b>${esc(Comm.gainText(l, ind.type))}</b></td></tr>`; });
   const tot = commTotals(list);
   if (tot.length) h += `<tr class="tot"><td class="nm" colspan="2">Total possível (se bater tudo)</td><td>${tot.map((x) => x.max).join('<br>')}</td></tr>`;
   return h + '</table></div></div>';
@@ -490,7 +491,7 @@ async function drawDashboard(land) {
     if (it.icon) img(it.icon, ix, cy + 26, 64); else { rr(ix, cy + 26, 64, 64, 16, toCss(pal.primary)); text(it.ind.name.slice(0, 1).toUpperCase(), ix + 32, cy + 69, 30, on, true, 'center'); }
     const pt = r.goal > 0 ? fmtPct(r.pct) : 'sem meta'; c.font = `700 28px ${FONT}`; const pw = c.measureText(pt).width + 40;
     rr(right - pw, cy + 34, pw, 48, 24, col); text(pt, right - pw / 2, cy + 68, 28, contrastOn(fromCss(col)), true, 'center');
-    text(it.ind.name, ix + 82, cy + 70, 32, tx1, true, 'left', right - pw - 20 - (ix + 82));
+    text(it.ind.name + (it.ind.gate ? ' 🔑' : ''), ix + 82, cy + 70, 32, tx1, true, 'left', right - pw - 20 - (ix + 82));
     rr(ix, cy + 106, right - ix, 22, 11, lum(pal.card) < 128 ? 'rgba(255,255,255,.15)' : 'rgba(0,0,0,.08)');
     if (r.goal > 0) rr(ix, cy + 106, Math.max(0.02, Math.min(r.pct, 100) / 100) * (right - ix), 22, 11, col);
     let ly = cy + 170;
@@ -513,7 +514,7 @@ function dashDialog() {
   const hid = new Set(S.dashHidden || []);
   const body = `<p class="sub" style="margin-top:0">Marque os indicadores que vão aparecer na imagem. Fica guardado para a próxima vez.</p>
     <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn o" data-x="all" style="padding:4px 12px">Marcar todos</button><button class="btn o" data-x="none" style="padding:4px 12px">Desmarcar todos</button></div>
-    <div class="dashpick">${S.indicators.map((ind) => `<label><input type="checkbox" value="${esc(ind.id)}" ${hid.has(ind.id) ? '' : 'checked'}><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></label>`).join('')}</div>
+    <div class="dashpick">${S.indicators.map((ind) => `<label><input type="checkbox" value="${esc(ind.id)}" ${hid.has(ind.id) ? '' : 'checked'}><div class="icn">${iconHtml(ind, 'sm', true)}<span>${indName(ind)}</span></div></label>`).join('')}</div>
     <label class="f" style="margin-top:12px">Formato da imagem</label>`;
   const go = (land) => (sh) => {
     const boxes = [...sh.querySelectorAll('.dashpick input')];
@@ -576,7 +577,7 @@ function commissionSummary(comms) {
     const ok = !!c.level, col = ok ? GREEN : RED;
     h += `<div style="padding:9px 10px;margin:6px 0;border-radius:12px;background:${col}14;border-left:5px solid ${col}"><div style="display:flex;align-items:center;gap:10px">
       <div style="font-size:1.45em">${ok ? '💵' : '🚫'}</div>
-      <div style="flex:1;min-width:0"><div class="b" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ind.name)}</div>
+      <div style="flex:1;min-width:0"><div class="b" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${indName(ind)}</div>
         <div class="sub" style="margin:0">${ok ? 'Comissionando: ' + esc(Comm.levelText(c.level, ind.type)) : `Ainda não comissiona (1º nível: ${fmtIn(Math.min(...ind.levels.map((l) => l.pct)))}% da meta)`}</div></div>
       <div style="text-align:right"><div class="b" style="color:${col}">${c.nowText}</div><div class="sub" style="margin:0">de ${c.maxText}</div></div></div>
       <div style="display:flex;gap:4px 10px;margin-top:6px;padding-top:6px;border-top:1px dashed ${col}55;font-size:.82em;color:var(--text2);flex-wrap:wrap"><span>🎯 Meta <b style="color:var(--text)">${fmtVal(r.goal, ind.type)}</b></span><span>📈 Realizado <b style="color:var(--text)">${fmtVal(r.done, ind.type)}</b></span>${r.missing > 0 ? `<span>${past ? '❌ Faltou' : '⏳ Falta'} <b style="color:${RED}">${fmtVal(r.missing, ind.type)}</b></span>` : `<span style="color:${GREEN};font-weight:700">✓ Meta batida</span>`}</div></div>`;
@@ -601,7 +602,7 @@ function sortSelector() {
 
 function indicatorCard(ind, r, m) {
   const col = bandColor(r.pct);
-  let h = `<div class="card"><div class="top">${iconHtml(ind, '', false)}<span class="n">${esc(ind.name)}</span>${r.goal > 0 ? lamp(fmtPct(r.pct), col) : pill('sem meta', toCss(S.palette.textSecondary))}</div>
+  let h = `<div class="card"><div class="top">${iconHtml(ind, '', false)}<span class="n">${indName(ind)}</span>${r.goal > 0 ? lamp(fmtPct(r.pct), col) : pill('sem meta', toCss(S.palette.textSecondary))}</div>
   <div style="height:8px"></div>${bar(r.pct, col)}<div style="height:8px"></div>`;
   if (r.goal <= 0) return h + '<p class="sub">Defina a meta deste mês na aba Metas.</p>' + row('Realizado', fmtVal(r.done, ind.type)) + '</div>';
   h += row('Meta do mês', fmtVal(r.goal, ind.type)) + row('Realizado', fmtVal(r.done, ind.type), { b: 1, c: col });
@@ -626,7 +627,7 @@ function indicatorCard(ind, r, m) {
 
 // ======================================================= LANÇAR
 function dayLine(ind, v, target) {
-  let h = `<div style="padding:6px 0 2px"><div class="top">${iconHtml(ind, 'sm', true)}<span class="n" style="font-size:.95em">${esc(ind.name)}</span>`;
+  let h = `<div style="padding:6px 0 2px"><div class="top">${iconHtml(ind, 'sm', true)}<span class="n" style="font-size:.95em">${indName(ind)}</span>`;
   if (v != null && target != null) {
     const hit = target <= 0 || v >= target; const pct = target > 0 ? v / target * 100 : 100; const col = bandColor(pct);
     h += pill((hit ? '✓ ' : '✗ ') + (target > 0 ? fmtPct(pct) : 'meta batida'), col) + '</div>';
@@ -669,7 +670,7 @@ function daySum(m, d) {
 function editLine(ind, v, target, d) {
   let st = '';
   if (v != null && target != null) { const pct = target > 0 ? v / target * 100 : 100; st = pill(((target <= 0 || v >= target) ? '✓ ' : '✗ ') + (target > 0 ? fmtPct(pct) : 'batida'), bandColor(pct)); }
-  return `<div class="eline"><div class="icn">${iconHtml(ind, 'sm', true)}<div style="min-width:0"><div class="n">${esc(ind.name)}</div><div class="sub" style="margin:0">Meta dia: <b style="color:var(--primary)">${target != null ? fmtVal(target, ind.type) : '—'}</b> <span data-pl="${d}_${ind.id}">${st}</span></div></div></div>
+  return `<div class="eline"><div class="icn">${iconHtml(ind, 'sm', true)}<div style="min-width:0"><div class="n">${indName(ind)}</div><div class="sub" style="margin:0">Meta dia: <b style="color:var(--primary)">${target != null ? fmtVal(target, ind.type) : '—'}</b> <span data-pl="${d}_${ind.id}">${st}</span></div></div></div>
     <input class="num ein" inputmode="decimal" data-ed="${d}" data-id="${ind.id}" value="${esc(fmtIn(v))}" placeholder="0"></div>`;
 }
 afterRender[1] = () => {
@@ -687,7 +688,7 @@ afterRender[1] = () => {
 };
 function dayDialog(d) {
   const m = month(ym); const cur = m.actuals[d] || {};
-  const body = S.indicators.map((ind) => `<label class="f" style="display:flex;align-items:center;gap:8px;margin-top:12px">${iconHtml(ind, 'md', true)}<span>${esc(ind.name)} · ${TYPES[ind.type]}</span></label><input class="num" inputmode="decimal" data-id="${ind.id}" value="${esc(fmtIn(cur[ind.id]))}" placeholder="0">`).join('') +
+  const body = S.indicators.map((ind) => `<label class="f" style="display:flex;align-items:center;gap:8px;margin-top:12px">${iconHtml(ind, 'md', true)}<span>${indName(ind)} · ${TYPES[ind.type]}</span></label><input class="num" inputmode="decimal" data-id="${ind.id}" value="${esc(fmtIn(cur[ind.id]))}" placeholder="0">`).join('') +
     '<p class="sub" style="margin-top:10px">Deixe em branco o que não teve lançamento.</p>';
   modal(`Realizado em ${dayLabel(ym, d)}/${ym.y}`, body, [
     ['Limpar dia', 'g', () => { delete m.actuals[d]; save(); render(); }],
@@ -719,7 +720,7 @@ function indicadoresCard(m) {
   const who = EDIT ? EDIT.sellers.find((x) => x.email === EDIT.sgSel) : null;
   let h = `<div class="card"><h3>Indicadores e metas de ${monthName(ym)}</h3>` + (EDIT ? sellerPicker() + (who ? `<p class="sub">Metas só de <b>${esc(who.name || who.email)}</b>. Em branco, usa a meta padrão (em cinza).</p>` : '<p class="sub">Meta padrão: vale para todos os vendedores que não têm meta própria.</p>') : '') + `<p class="sub">Digite a meta do mês embaixo de cada indicador (salva sozinha). Toque no ícone para escolher uma imagem. Use ▲▼ para mudar a ordem.</p>`;
   S.indicators.forEach((ind, i) => {
-    h += `<div class="row" style="padding:10px 0 2px"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${esc(ind.name)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div><div class="sub" style="margin:0;${ind.levels?.length ? 'color:var(--primary);font-weight:700' : ''}">💰 ${ind.levels?.length ? 'Comissão: ' + esc(Comm.summary(ind.levels, ind.type)) : 'Sem comissão'}</div></div>
+    h += `<div class="row" style="padding:10px 0 2px"><span data-a="icon" data-v="${ind.id}" style="cursor:pointer">${iconHtml(ind, 'lg', true)}</span><div style="flex:1"><div class="b">${indName(ind)}</div><div class="sub" style="margin:0">${TYPES[ind.type]}</div><div class="sub" style="margin:0;${ind.levels?.length ? 'color:var(--primary);font-weight:700' : ''}">💰 ${ind.levels?.length ? 'Comissão: ' + esc(Comm.summary(ind.levels, ind.type)) : 'Sem comissão'}</div></div>
       <button class="link" data-a="up" data-v="${i}" ${i ? '' : 'disabled style="opacity:.3"'}>▲</button><button class="link" data-a="down" data-v="${i}" ${i < S.indicators.length - 1 ? '' : 'disabled style="opacity:.3"'}>▼</button>
       <button class="link" data-a="edit" data-v="${ind.id}">Editar</button><button class="link r" data-a="del" data-v="${ind.id}">Excluir</button></div>
       <div class="row" style="padding:0 0 8px 52px;gap:8px"><span class="sub" style="margin:0;white-space:nowrap">Meta do mês:</span>${who ? sellerGoalInput(who.email, ind, m, 'flex:1') : `<input class="num" inputmode="decimal" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0" style="flex:1">`}</div>`;
@@ -797,7 +798,7 @@ function levelsEditor(box, lv, typeOf) {
 function commissionCard() {
   if (!EDIT || !S.indicators.length) return '';
   return `<div class="card"><h3>💰 Comissão da empresa</h3><p class="sub">A comissão é <b>uma só para todos os vendedores</b> desta empresa (a meta é que é individual). Configure aqui a regra de todos os indicadores de uma vez.</p>` +
-    S.indicators.map((ind) => `<div class="sub" style="margin:2px 0"><b>${esc(ind.name)}:</b> ${ind.levels?.length ? esc(Comm.summary(ind.levels, ind.type)) : 'sem comissão'}</div>`).join('') +
+    S.indicators.map((ind) => `<div class="sub" style="margin:2px 0"><b>${indName(ind)}:</b> ${ind.levels?.length ? esc(Comm.summary(ind.levels, ind.type)) : 'sem comissão'}</div>`).join('') +
     '<div class="btns" style="margin-top:8px"><button class="btn" data-a="commall">Configurar comissão de todos</button></div></div>';
 }
 function commissionAllDialog() {
@@ -1028,7 +1029,7 @@ function historico() {
       <div class="hfx">${FX.map(([l, c], i) => `<div style="--fc:${c}"><b>${cnt[i]}</b><span>${l}</span></div>`).join('')}</div><div style="height:6px"></div>`;
     h += '<div class="tblwrap"><table class="mt"><tr><th>Indicador</th><th>Meta</th><th>Real</th><th>%</th></tr>';
     for (const [ind, r] of sorted(rs, S.sortMode))
-      h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${esc(ind.name)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td></tr>`;
+      h += `<tr><td class="nm"><div class="icn">${iconHtml(ind, 'sm', true)}<span>${indName(ind)}</span></div></td><td>${r.goal > 0 ? fmtShort(r.goal, ind.type) : '—'}</td><td><b>${fmtShort(r.done, ind.type)}</b></td><td>${r.goal > 0 ? lamp(fPct.format(r.pct) + '%', bandColor(r.pct)) : '—'}</td></tr>`;
     h += '</table></div>';
     h += `<div class="btns" style="margin-top:12px"><button class="btn o" data-a="hpainel" data-v="${ymKey(mym)}">Ver no painel</button><button class="btn o" data-a="hdias" data-v="${ymKey(mym)}">Dia a dia</button></div></div>`;
   }
@@ -1541,7 +1542,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ======================================================= aviso de nova versão
-const APP_VERSION = '1.54';
+const APP_VERSION = '1.55';
 async function checkUpdate() {
   try {
     const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1873,9 +1874,9 @@ function empresaTab() {
     const idx = EDIT.sellers.findIndex((x) => x.email === EDIT.sgSel), s = EDIT.sellers[idx];
     if (s) {
       h += `<label class="f">Nome</label><input class="txt" id="sgname" data-i="${idx}" value="${esc(s.name || '')}" placeholder="Nome do vendedor"><p class="sub" style="margin:4px 0 8px">E-mail: ${esc(s.email)}</p>`;
-      for (const ind of S.indicators) h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${esc(ind.name)}</span>${sellerGoalInput(s.email, ind, m, 'max-width:150px')}</div>`;
+      for (const ind of S.indicators) h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${indName(ind)}</span>${sellerGoalInput(s.email, ind, m, 'max-width:150px')}</div>`;
     } else {
-      for (const ind of S.indicators) h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${esc(ind.name)}</span><input class="num" inputmode="decimal" style="max-width:150px" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0"></div>`;
+      for (const ind of S.indicators) h += `<div class="row" style="gap:8px;padding:3px 0"><span style="flex:1;min-width:0">${indName(ind)}</span><input class="num" inputmode="decimal" style="max-width:150px" data-goal="${ind.id}" value="${esc(fmtIn(m.goals[ind.id]))}" placeholder="0"></div>`;
     }
   }
   h += '</div>';
