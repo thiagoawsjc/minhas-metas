@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calculadora de Bonificação</title>
+<style>
+:root{
+  --bg:#f3f5f2; --surface:#ffffff; --fg:#17211b; --muted:#5d6b62; --line:#d9e0da;
+  --accent:#1f6b47; --accent-fg:#ffffff; --hl:#e4f0e8;
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101612; --surface:#18211b; --fg:#e8efe9; --muted:#9aa9a0; --line:#2a362e;
+  --accent:#58c28a; --accent-fg:#0c1a11; --hl:#1d2f24; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101612; --surface:#18211b; --fg:#e8efe9; --muted:#9aa9a0; --line:#2a362e;
+  --accent:#58c28a; --accent-fg:#0c1a11; --hl:#1d2f24; color-scheme:dark}
+*{box-sizing:border-box}
+html{font-size:calc(16px * var(--s,1))}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:.875rem;line-height:1.3;
+  padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:max(12px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+h1{font-family:var(--font-display);font-size:1.15rem;margin:0;text-wrap:balance}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fs{display:flex;gap:6px;flex:none}
+.fs button{font:inherit;font-weight:700;min-width:40px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.fs button:active{background:var(--hl)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px}
+label{display:grid;gap:3px;font-weight:600;font-size:.72rem;color:var(--muted)}
+input{font:inherit;font-size:1rem;color:var(--fg);padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%;min-width:0;font-variant-numeric:tabular-nums}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+.tile{background:var(--hl);border-radius:10px;padding:10px 12px;display:grid;gap:2px;align-content:start;min-width:0}
+.tile.wide{grid-column:1 / -1}
+.k{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.big{font-family:var(--font-display);font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1.1;font-size:2rem}
+.tile.wide .big{font-size:2.4rem}
+.note{font-size:.75rem;color:var(--muted)}
+.stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
+.stepper button{font:inherit;font-size:1.5rem;font-weight:700;height:44px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-fg);cursor:pointer;line-height:1}
+.stepper button:active{opacity:.8}
+.stepper input{font-family:var(--font-display);font-size:1.9rem;font-weight:700;text-align:center;color:var(--accent);background:transparent;border:0;padding:0;height:44px}
+dl{margin:0;display:grid}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:.85rem;font-variant-numeric:tabular-nums}
+dl div:first-child{border-top:0}
+dt{color:var(--muted)} dd{margin:0;font-weight:600;text-align:right}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Calculadora de Bonificação</h1>
+    <div class="fs" role="group" aria-label="Tamanho da letra">
+      <button type="button" id="fmenos" aria-label="Diminuir letra">A−</button>
+      <button type="button" id="fmais" aria-label="Aumentar letra">A+</button>
+    </div>
+  </header>
+
+  <section class="hero" aria-live="polite">
+    <div class="tile">
+      <label for="bonus" class="k">Caixas bonificadas</label>
+      <div class="stepper">
+        <button type="button" id="bmenos" aria-label="Menos uma caixa bonificada">−</button>
+        <input id="bonus" type="number" inputmode="numeric" min="0" step="1" value="5">
+        <button type="button" id="bmais" aria-label="Mais uma caixa bonificada">+</button>
+      </div>
+    </div>
+    <div class="tile">
+      <span class="k">% bonificado</span>
+      <span class="big" id="pb">0,00%</span>
+      <span class="note">do pedido total</span>
+    </div>
+    <div class="tile wide">
+      <span class="k">Preço médio por kg</span>
+      <span class="big" id="pm">R$ 0,00</span>
+      <span class="note" id="desc"></span>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Dados da venda">
+    <div class="row3">
+      <label for="caixas">Caixas vendidas<input id="caixas" type="number" inputmode="decimal" min="0" step="1" value="100"></label>
+      <label for="kgcx">Kg por caixa<input id="kgcx" type="number" inputmode="decimal" min="0" step="0.01" value="10"></label>
+      <label for="preco">Preço do kg (R$)<input id="preco" type="number" inputmode="decimal" min="0" step="0.01" value="30"></label>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Detalhes">
+    <dl>
+      <div><dt>Kg vendidos</dt><dd id="kgv">0</dd></div>
+      <div><dt>Kg bonificados</dt><dd id="kgb">0</dd></div>
+      <div><dt>Kg total entregue</dt><dd id="kgt">0</dd></div>
+      <div><dt>Valor da venda</dt><dd id="val">R$ 0,00</dd></div>
+      <div><dt>Preço médio por caixa</dt><dd id="pcx">R$ 0,00</dd></div>
+      <div><dt>Desconto efetivo</dt><dd id="desc2">0,0%</dd></div>
+    </dl>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const IDS=['caixas','kgcx','preco','bonus'];
+const n=id=>{const v=parseFloat(String($(id).value).replace(',','.'));return isFinite(v)&&v>0?v:0};
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const kg=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:2})+' kg';
+const pct=(v,d)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+
+function save(){try{const o={s};IDS.forEach(i=>o[i]=$(i).value);localStorage.setItem('calc-bonificacao',JSON.stringify(o))}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem('calc-bonificacao')||'null');if(!o)return;
+  IDS.forEach(i=>{if(typeof o[i]==='string')$(i).value=o[i]});
+  if(o.s>=.7&&o.s<=1.5)s=o.s}catch(e){}}
+
+function calc(){
+  const cx=n('caixas'),k=n('kgcx'),p=n('preco'),b=n('bonus');
+  const kgv=cx*k,kgb=b*k,kgt=kgv+kgb,val=kgv*p;
+  const pm=kgt>0?val/kgt:0, pcx=(cx+b)>0?val/(cx+b):0;
+  const d=p>0&&pm>0?(1-pm/p)*100:0;
+  const pb=(cx+b)>0?b/(cx+b)*100:0;
+  $('pb').textContent=pct(pb,2);
+  $('pm').textContent=brl(pm);
+  $('desc').textContent=kgt>0?`${brl(val)} ÷ ${kg(kgt)}`:'Preencha os campos abaixo.';
+  $('kgv').textContent=kg(kgv);$('kgb').textContent=kg(kgb);$('kgt').textContent=kg(kgt);
+  $('val').textContent=brl(val);$('pcx').textContent=brl(pcx);
+  $('desc2').textContent=pct(d,1);
+  save();
+}
+
+let s=1;
+function setS(v){s=Math.min(1.5,Math.max(.7,Math.round(v*10)/10));document.documentElement.style.setProperty('--s',s);save()}
+function step(d){$('bonus').value=Math.max(0,Math.round(n('bonus'))+d);calc()}
+
+load();
+setS(s);
+$('fmais').addEventListener('click',()=>setS(s+.1));
+$('fmenos').addEventListener('click',()=>setS(s-.1));
+$('bmais').addEventListener('click',()=>step(1));
+$('bmenos').addEventListener('click',()=>step(-1));
+IDS.forEach(i=>$(i).addEventListener('input',calc));
+calc();
+</script>
+</body>
+</html>
