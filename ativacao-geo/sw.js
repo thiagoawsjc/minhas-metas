@@ -1,5 +1,5 @@
-// Guarda só a "casca" do app; o conteúdo vem sempre do Google.
-const CACHE = 'ativacao-geo-v4';
+// Guarda as telas do app (abrem na hora); os dados vêm do Apps Script.
+const CACHE = 'ativacao-geo-v5';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

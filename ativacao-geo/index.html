@@ -1,37 +1,1054 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Ativação / Geo</title>
-<meta name="theme-color" content="#0e1320">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ativação Geo">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<meta name="theme-color" content="#0e1320" id="metaTema">
+<script>try { if (JSON.parse(localStorage.getItem('ag_tema')) === 'claro') { document.documentElement.setAttribute('data-tema', 'claro'); document.getElementById('metaTema').setAttribute('content', '#f3f6fb'); } } catch (e) {}</script>
+<title>Ativação / Geo</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
 <style>
-  html, body { margin:0; height:100%; background:#0e1320; overflow:hidden; }
-  iframe { position:fixed; inset:0; width:100%; height:100%; border:0; display:block; }
-  #carregando { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:#8a96ad; font:15px -apple-system,Segoe UI,Roboto,Arial,sans-serif; transition:opacity .3s; }
-  #carregando img { width:84px; height:84px; border-radius:22px; }
-  #offline { display:none; position:fixed; inset:0; align-items:center; justify-content:center; text-align:center; padding:24px; color:#e7ecf5; font:16px -apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#0e1320; }
-  #offline button { margin-top:14px; padding:12px 22px; border:0; border-radius:12px; font-weight:700; background:linear-gradient(90deg,#22d3ee,#fb923c); color:#0e1320; font-size:15px; }
-  #instalar { display:none; position:fixed; left:0; right:0; bottom:0; z-index:5; background:#161d2e; border-top:1px solid #2c3651; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); color:#e7ecf5; font:14px -apple-system,Segoe UI,Roboto,Arial,sans-serif; box-shadow:0 -8px 24px rgba(0,0,0,.4); }
+  /* Versão B: modo escuro (azul-noite, ciano para ativação, laranja para geo) */
+  :root { --azul:#22d3ee; --azul2:#15303d; --cAtiv:#22d3ee; --cGeo:#fb923c; --verde:#34d399; --vermelho:#f87171; --amarelo:#fbbf24;
+          --cinza:#8a96ad; --borda:#232c42; --borda2:#2c3651; --fundo:#0e1320; --card:#161d2e; --texto:#e7ecf5; --escuro:#0e1320;
+          --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"IBM Plex Sans",-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--fundo); color:var(--texto); font-size:16px; }
+  header { background:var(--fundo); color:var(--texto); padding:14px 16px 6px; max-width:560px; margin:0 auto; }
+  header h1 { margin:0 0 10px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:var(--cinza); }
+  header .topo { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; } header .marca { display:flex; align-items:center; gap:10px; min-width:0; } header .marca img { width:40px; height:40px; border-radius:10px; flex:none; box-shadow:0 4px 12px rgba(0,0,0,.35); } header .topo h1 { margin:0; }
+  header .btn-adm { display:inline-flex; align-items:center; gap:6px; } header .btn-adm svg { width:16px; height:16px; color:var(--azul); }
+  header .sub { font-size:13px; display:flex; gap:10px; align-items:center; }
+  header .sub:empty { display:none; }
+  header .av { width:42px; height:42px; border-radius:50%; background:linear-gradient(135deg,var(--cAtiv),#6366f1); display:grid; place-items:center; font-weight:700; color:var(--escuro); flex:none; font-size:15px; }
+  header .vn { flex:1; min-width:0; } header .vn b { display:block; font-size:15px; } header .vn small { color:var(--cinza); font-size:12.5px; }
+  header button { background:var(--card); color:var(--texto); border:1px solid var(--borda2); border-radius:10px; padding:7px 12px; font-size:13px; font-family:inherit; }
+  main { max-width:560px; margin:0 auto; padding:10px 16px 16px; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:18px; padding:16px; margin-bottom:14px; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs button { flex:1; padding:11px 6px; border:1px solid var(--borda); background:var(--card); border-radius:12px; font-size:14px; font-weight:600; color:#a9b4c9; font-family:inherit; }
+  .tabs button.on { background:color-mix(in srgb,var(--azul) 16%,var(--card)); color:#fff; border-color:var(--azul); }
+  #tabAtiv, #tabGeo { font-size:13.5px; line-height:1.25; display:flex; flex-direction:column; align-items:flex-start; text-align:left; padding:12px; border-radius:16px; }
+  .tabs button svg { width:28px; height:28px; margin-bottom:8px; flex:none; }
+  #tabAtiv svg { color:var(--cAtiv); } #tabGeo svg { color:var(--cGeo); }
+  #tabAtiv.on { background:color-mix(in srgb,var(--cAtiv) 16%,var(--card)); border-color:var(--cAtiv); }
+  #tabGeo.on { background:color-mix(in srgb,var(--cGeo) 16%,var(--card)); border-color:var(--cGeo); }
+  .tela-cab { display:flex; align-items:center; gap:12px; margin:0 0 16px; color:var(--texto); }
+  .tela-cab .logo { width:46px; height:46px; border-radius:14px; background:color-mix(in srgb,var(--cAtiv) 18%,var(--card)); display:flex; align-items:center; justify-content:center; flex:none; color:var(--cAtiv); }
+  .tela-cab.geo .logo { background:color-mix(in srgb,var(--cGeo) 18%,var(--card)); color:var(--cGeo); }
+  .tela-cab .logo svg { width:30px; height:30px; }
+  .tela-cab h2 { margin:0; font-size:18px; } .tela-cab p { margin:2px 0 0; font-size:12.5px; color:var(--cinza); }
+  #btnEnviar { background:linear-gradient(90deg,var(--cAtiv),color-mix(in srgb,var(--cAtiv) 45%,#818cf8)); }
+  #btnEnviar.geo { background:linear-gradient(90deg,var(--cGeo),color-mix(in srgb,var(--cGeo) 45%,#f472b6)); }
+  .campo { margin-bottom:12px; } .campo input[type=text] { font-size:16px; padding:11px; letter-spacing:0; font-family:inherit; }
+  .cores { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .cores label { font-size:11px; text-align:center; } .cores input { width:100%; height:44px; border:1px solid var(--borda2); border-radius:10px; padding:2px; background:var(--fundo); }
+  label { display:block; font-size:11.5px; font-weight:600; margin-bottom:7px; color:var(--cinza); text-transform:uppercase; letter-spacing:.07em; }
+  input[type=text], input[type=password], input[type=search], input[type=email] { width:100%; padding:14px; font-size:19px; border:1px solid var(--borda2); border-radius:12px; letter-spacing:.5px; background:var(--fundo); color:var(--texto); font-family:var(--mono); outline:none; }
+  input::placeholder { color:#55617a; }
+  input:focus { border-color:var(--azul); box-shadow:0 0 0 3px color-mix(in srgb,var(--azul) 22%,transparent); }
+  input[type=search], input[type=email], input[type=password] { font-size:16px; letter-spacing:0; font-family:inherit; }
+  input.erro { border-color:var(--vermelho); }
+  .btn { width:100%; padding:15px; font-size:16px; font-weight:700; border:0; border-radius:14px; background:var(--azul); color:var(--escuro); margin-top:12px; font-family:inherit; cursor:pointer; }
+  .btn:disabled { opacity:.5; }
+  .btn.sec { background:var(--card); color:var(--texto); border:1px solid var(--borda2); }
+  .btn.perigo { background:var(--vermelho); color:var(--escuro); }
+  .btn.ok { background:var(--verde); color:var(--escuro); }
+  .msg { margin-top:12px; padding:12px; border-radius:12px; font-size:14.5px; display:none; }
+  .msg.ok { display:block; background:rgba(52,211,153,.12); color:#6ee7b7; border:1px solid rgba(52,211,153,.3); }
+  .msg.erro { display:block; background:rgba(248,113,113,.12); color:#fca5a5; border:1px solid rgba(248,113,113,.3); }
+  .msg.info { display:block; background:var(--azul2); color:#a5f3fc; border:1px solid color-mix(in srgb,var(--azul) 30%,transparent); }
+  .dica { font-size:13px; color:var(--cinza); margin-top:6px; }
+  .info-cnpj { font-size:14px; color:#c3cbda; margin-top:8px; min-height:18px; }
+  .busca-linha { display:flex; gap:8px; } .busca-linha input { flex:1; min-width:0; } .busca-linha .btn { width:auto; margin:0; padding:0 14px; font-size:14px; white-space:nowrap; }
+  .lista-vend { max-height:60vh; overflow:auto; margin-top:10px; border:1px solid var(--borda); border-radius:12px; }
+  .lista-vend button { display:block; width:100%; text-align:left; padding:13px 14px; background:var(--card); color:var(--texto); border:0; border-bottom:1px solid var(--borda); font-size:15px; font-family:inherit; }
+  .lista-vend button:active { background:var(--azul2); }
+  .lista-vend button small { color:var(--cinza); display:block; font-size:12px; margin-top:2px; }
+  .hist h3 { font-size:14px; margin:0 0 8px; }
+  .item { padding:10px 0; border-bottom:1px solid var(--borda); font-size:14px; display:flex; justify-content:space-between; gap:8px; font-variant-numeric:tabular-nums; }
+  .item:last-child { border-bottom:0; }
+  .tag { font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; white-space:nowrap; align-self:center; }
+  .tag.a { background:rgba(34,211,238,.14); color:#67e8f9; } .tag.g { background:rgba(251,146,60,.15); color:#fdba74; }
+  .tag.f { background:rgba(148,163,184,.14); color:#cbd5e1; } .tag.pend { background:rgba(248,113,113,.15); color:#fca5a5; } .tag.ok { background:rgba(52,211,153,.15); color:#6ee7b7; }
+  footer { text-align:center; padding:10px 0 30px; }
+  footer a { color:var(--cinza); font-size:13px; }
+  .hide { display:none !important; }
+  .fila { background:rgba(251,191,36,.1); color:#fcd34d; border:1px solid rgba(251,191,36,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:14px; }
+  /* admin */
+  .adm-acoes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .adm-acoes .btn { margin-top:0; font-size:15px; padding:12px; }
+  .linha-adm { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--borda); font-size:14px; text-transform:none; letter-spacing:0; color:var(--texto); font-weight:400; }
+  .linha-adm input { width:22px; height:22px; margin-top:2px; flex:none; accent-color:var(--azul); }
+  .linha-adm .d { flex:1; min-width:0; }
+  .linha-adm .d b { font-size:15px; font-variant-numeric:tabular-nums; }
+  .linha-adm .d small { color:var(--cinza); display:block; }
+  .barra-sel { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin:6px 0 4px; }
+  .barra-sel button { background:var(--card); border:1px solid var(--borda2); color:var(--azul); font-weight:600; font-size:13px; padding:8px 12px; border-radius:10px; margin-left:6px; font-family:inherit; cursor:pointer; touch-action:manipulation; }
+  .barra-sel button:active { background:var(--azul2); }
+  .resumo { display:flex; gap:10px; margin-bottom:10px; }
+  .resumo div { flex:1; background:var(--fundo); border:1px solid var(--borda); border-radius:14px; padding:12px; text-align:center; }
+  .resumo b { display:block; font-size:26px; color:var(--azul); font-variant-numeric:tabular-nums; }
+  .resumo span { font-size:12px; color:var(--cinza); }
+  .modal { position:fixed; inset:0; background:rgba(3,6,14,.7); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal .card { max-width:420px; width:100%; margin:0; }
+  .modal .row { display:flex; gap:8px; } .modal .row .btn { margin-top:14px; }
+  .periodo-extra { margin:0 0 8px; } .periodo-extra select { width:100%; font-size:14px; padding:9px 6px; }
+  #fDatas { display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:end; } #fDatas label { margin:0; }
+  #fDatas input { width:100%; min-width:0; margin-top:4px; padding:9px 6px; font-size:14px; border:1px solid var(--borda2); border-radius:10px; background:var(--fundo); color:var(--texto); font-family:inherit; }
+  #fDatas .btn { margin:0; padding:10px 12px; width:auto; }
+  .filtros { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin:12px 0 8px; } .filtros select { width:100%; min-width:0; font-size:13px; padding:9px 4px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:3px 8px 3px 5px; border-radius:6px; margin:2px 4px 2px 0; white-space:nowrap; border:1px solid transparent; }
+  .chip svg { width:14px; height:14px; }
+  .chip.pend { background:rgba(248,113,113,.14); color:#fca5a5; border-color:rgba(248,113,113,.3); }
+  .chip.ok { background:rgba(52,211,153,.14); color:#6ee7b7; border-color:rgba(52,211,153,.3); }
+  .chip.fila { background:rgba(148,163,184,.12); color:#cbd5e1; border-color:rgba(148,163,184,.25); margin:2px 4px 2px 0; padding:3px 8px 3px 5px; font-size:11px; }
+  .chip svg circle[fill="#fff"] { fill:var(--card); }
+  .legenda { font-size:12px; color:var(--cinza); margin:6px 0; }
+  .item .chips { text-align:right; flex:none; max-width:55%; }
+  small.rs { display:block; color:var(--texto); font-weight:600; font-size:13px; margin-top:2px; }
+  .rel-h { font-size:14px; margin:18px 0 8px; }
+  .rel-barra { display:flex; gap:8px; } .rel-barra select { flex:1; min-width:0; font-size:16px; } .rel-barra .btn { width:auto; margin:0; padding:9px 16px; font-size:14px; }
+  .tab-rel { overflow-x:auto; }
+  .tab-rel table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  .tab-rel th { text-align:left; background:var(--fundo); color:var(--cinza); padding:8px 6px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .tab-rel td { padding:8px 6px; border-bottom:1px solid var(--borda); }
+  .tab-rel td.n, .tab-rel th.n { text-align:right; white-space:nowrap; }
+  .tab-rel tr.zero td { color:#55617a; }
+  .tab-rel tr.tot td { font-weight:700; border-top:2px solid var(--borda2); }
+  .reinc { padding:10px 0; border-bottom:1px solid var(--borda); font-size:14px; }
+  .reinc b { font-size:15px; } .reinc small { display:block; color:var(--cinza); }
+  .tag.x { background:rgba(251,146,60,.15); color:#fdba74; }
+  select { padding:9px; border-radius:10px; border:1px solid var(--borda2); font-size:14px; background:var(--fundo); color:var(--texto); font-family:inherit; }
+  .mail-item input { background:var(--fundo) !important; color:var(--texto); border-color:var(--borda2) !important; font-family:inherit !important; letter-spacing:0; }
+  /* login: lembrar senha */
+  label.lembrar { display:flex; align-items:center; gap:10px; margin:12px 0 4px; font-size:14.5px; font-weight:500; text-transform:none; letter-spacing:0; color:var(--texto); cursor:pointer; }
+  label.lembrar input { width:20px; height:20px; accent-color:var(--azul); margin:0; flex:none; }
+  /* botões de tamanho da fonte */
+  header .acoes-topo { display:flex; align-items:center; gap:6px; flex:none; }
+  header .btn-fonte { padding:6px 0; width:36px; font-weight:700; line-height:1; }
+  header .btn-fonte:disabled { opacity:.4; }
+  header .topo h1 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width:400px) { header .btn-adm .txt-adm { display:none; } header .btn-adm { padding:7px 9px; } }
+  /* ícone de carregando */
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:giro .7s linear infinite; vertical-align:-2px; margin-right:8px; flex:none; }
+  #spinTopo { color:var(--azul); width:16px; height:16px; margin:0 0 0 10px; }
+  .msg.carregando::before { content:''; display:inline-block; width:13px; height:13px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:giro .7s linear infinite; vertical-align:-2px; margin-right:8px; }
+  @keyframes giro { to { transform:rotate(360deg); } }
+  /* tela de abertura (radar pulsante) */
+  #abertura { position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:28px; background:radial-gradient(circle at 50% 38%,#173246 0,var(--fundo) 62%); transition:opacity .45s ease, visibility .45s; }
+  #abertura.saindo { opacity:0; visibility:hidden; }
+  #abertura .palco { position:relative; width:220px; height:220px; display:grid; place-items:center; margin-bottom:26px; }
+  #abertura .onda { position:absolute; inset:0; border-radius:50%; border:2px solid var(--cAtiv); opacity:0; animation:abOnda 2.6s ease-out infinite; }
+  #abertura .onda:nth-child(2) { animation-delay:.85s; } #abertura .onda:nth-child(3) { animation-delay:1.7s; }
+  #abertura img { width:160px; height:160px; border-radius:36px; box-shadow:0 18px 40px rgba(0,0,0,.5); animation:abPop .9s cubic-bezier(.2,1.4,.4,1) both; }
+  #abertura h2 { font-size:30px; margin:0; letter-spacing:-.01em; animation:abSobe .7s .45s both; }
+  #abertura p { color:var(--cinza); font-size:14.5px; line-height:1.45; margin:8px 0 30px; animation:abSobe .7s .6s both; }
+  #abertura .btn { max-width:340px; animation:abSobe .7s .8s both; background:linear-gradient(90deg,var(--cAtiv),#818cf8); }
+  #abertura.curta p, #abertura.curta .btn { display:none; }
+  @keyframes abOnda { 0% { transform:scale(.55); opacity:.7; } 100% { transform:scale(1.35); opacity:0; } }
+  @keyframes abPop { 0% { transform:scale(.4); opacity:0; } 100% { transform:scale(1); opacity:1; } }
+  @keyframes abSobe { 0% { transform:translateY(14px); opacity:0; } 100% { transform:none; opacity:1; } }
+  @media (prefers-reduced-motion:reduce) { #abertura * { animation:none !important; } }
+  /* modo claro (escolhido no botão sol/lua do topo; guardado em ag_tema) */
+  header .btn-tema { display:inline-grid; place-items:center; } header .btn-tema svg { width:17px; height:17px; }
+  header .btn-tema .ic-lua { display:none; } :root[data-tema="claro"] header .btn-tema .ic-sol { display:none; } :root[data-tema="claro"] header .btn-tema .ic-lua { display:block; }
+  header .btn-tema .ic-sol { color:#fbbf24; } header .btn-tema .ic-lua { color:#6366f1; }
+  :root[data-tema="claro"] { --azul:#0891b2; --azul2:#e0f6fb; --cAtiv:#06b6d4; --cGeo:#f97316; --verde:#10b981; --vermelho:#ef4444; --amarelo:#f59e0b;
+          --cinza:#5b6780; --borda:#e1e7f0; --borda2:#cdd6e4; --fundo:#f3f6fb; --card:#ffffff; --texto:#121a2b; --escuro:#0e1320; color-scheme:light; }
+  :root[data-tema="claro"] header .marca img { box-shadow:0 4px 12px rgba(15,23,42,.18); }
+  :root[data-tema="claro"] .card { box-shadow:0 1px 3px rgba(15,23,42,.06); }
+  :root[data-tema="claro"] .tabs button { color:#475569; }
+  :root[data-tema="claro"] .tabs button.on { color:var(--texto); }
+  :root[data-tema="claro"] input::placeholder { color:#9aa5b8; }
+  :root[data-tema="claro"] .info-cnpj { color:#475569; }
+  :root[data-tema="claro"] .msg.ok { color:#047857; background:#e7f8f1; border-color:#a7e6cf; }
+  :root[data-tema="claro"] .msg.erro { color:#b91c1c; background:#fdecec; border-color:#f6b9b9; }
+  :root[data-tema="claro"] .msg.info { color:#0e7490; }
+  :root[data-tema="claro"] .tag.a { background:#dff6fb; color:#0e7490; } :root[data-tema="claro"] .tag.g, :root[data-tema="claro"] .tag.x { background:#ffeedd; color:#c2410c; }
+  :root[data-tema="claro"] .tag.f { background:#eef1f6; color:#475569; } :root[data-tema="claro"] .tag.pend { background:#fdecec; color:#b91c1c; } :root[data-tema="claro"] .tag.ok { background:#e2f7ee; color:#047857; }
+  :root[data-tema="claro"] .chip.pend { background:#fdecec; color:#b91c1c; border-color:#f6b9b9; }
+  :root[data-tema="claro"] .chip.ok { background:#e2f7ee; color:#047857; border-color:#a7e6cf; }
+  :root[data-tema="claro"] .chip.fila { background:#eef1f6; color:#475569; border-color:#d5dce8; }
+  :root[data-tema="claro"] .fila { background:#fff7e0; color:#92400e; border-color:#f5d48a; }
+  :root[data-tema="claro"] .modal { background:rgba(15,23,42,.45); }
+  :root[data-tema="claro"] .tab-rel tr.zero td { color:#9aa5b8; }
+  :root[data-tema="claro"] .resumo b { color:#0e7490; }
+  :root[data-tema="claro"] #abertura { background:radial-gradient(circle at 50% 38%,#d4f1f8 0,var(--fundo) 62%); }
+  :root[data-tema="claro"] #abertura img { box-shadow:0 18px 40px rgba(15,23,42,.25); }
+  .btn-copiar { display:inline-flex; align-items:center; gap:5px; margin-top:6px; padding:5px 11px; font-size:13px; font-weight:700; font-family:inherit; border-radius:9px; border:1px solid var(--borda2); background:var(--card); color:var(--azul); cursor:pointer; }
+  .btn-copiar svg { width:14px; height:14px; } .btn-copiar.ok { color:var(--verde); border-color:var(--verde); }
+</style>
+</head>
+<body>
+
+<div id="abertura" class="hide" role="dialog" aria-label="Apresentação do app">
+  <div class="palco"><span class="onda"></span><span class="onda"></span><span class="onda"></span>
+    <img src="icons/icon-512.png" onerror="this.onerror=null;this.src='icons/icon-192.png'" alt="Logo Ativação / Geo" width="160" height="160"></div>
+  <h2>Ativação / Geo</h2>
+  <p>Ative clientes e corrija a localização<br>em poucos segundos.</p>
+  <button type="button" class="btn" onclick="fecharAbertura()">Começar</button>
+</div>
+
+<header>
+  <div class="topo"><div class="marca"><img src="icons/icon-192.png" alt="" width="40" height="40"><h1 id="titulo">Ativação / Geo</h1><span id="spinTopo" class="spin hide" title="Carregando"></span></div><div class="acoes-topo"><button type="button" class="btn-fonte btn-tema" id="btnTema" onclick="alternarTema()" aria-label="Mudar para modo claro" title="Modo claro / escuro"><svg class="ic-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="ic-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z" fill="currentColor"/></svg></button><button type="button" class="btn-fonte" id="btnFonteMenos" onclick="mudarFonte(-1)" aria-label="Diminuir letra" title="Diminuir letra">A−</button><button type="button" class="btn-fonte" id="btnFonteMais" onclick="mudarFonte(1)" aria-label="Aumentar letra" title="Aumentar letra">A+</button><button id="lnkAdmin" class="btn-adm" onclick="abrirLogin()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="txt-adm">Administrador</span></button></div></div>
+  <div class="sub" id="cabVend"></div>
+</header>
+
+<main>
+  <!-- ESCOLHA DO VENDEDOR -->
+  <section id="telaVendedor" class="hide">
+    <div class="card">
+      <label for="busca">Quem é você?</label>
+      <div class="busca-linha"><input type="search" id="busca" placeholder="Digite parte do seu nome" autocomplete="off"><button type="button" class="btn sec" id="btnLista" onclick="alternarLista()" aria-expanded="false">Ver lista ▾</button></div>
+      <div class="lista-vend hide" id="listaVend"><div style="padding:14px;color:#6b7280"><span class="spin"></span>Carregando vendedores…</div></div>
+      <p class="dica">Você só escolhe uma vez. O app guarda neste celular.</p>
+      <button type="button" class="btn sec hide" id="btnVoltarVend" onclick="mostrar('telaApp')">Voltar sem trocar</button>
+    </div>
+  </section>
+
+  <!-- TELAS DO VENDEDOR -->
+  <section id="telaApp" class="hide">
+    <div id="avisoFila" class="fila hide"></div>
+    <div class="tabs">
+      <button id="tabAtiv" class="on" onclick="trocarAba('ATIVACAO')"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18 9 8h30l3 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M6 18c0 3 2.5 5 5.5 5s5.5-2 5.5-5c0 3 2.5 5 5.5 5h1c3 0 5.5-2 5.5-5 0 3 2.5 5 5.5 5S42 21 42 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M9 23v17h17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="36" r="9" fill="currentColor"/><path d="m31.5 36 3 3 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="tabAtivTxt">Ativação de cadastro</span></button>
+      <button id="tabGeo" onclick="trocarAba('GEO')"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44s14-13.5 14-25a14 14 0 0 0-28 0c0 11.5 14 25 14 25Z" fill="currentColor"/><circle cx="24" cy="19" r="5.5" fill="#fff"/><ellipse cx="24" cy="44" rx="9" ry="2" fill="currentColor" opacity=".25"/></svg><span id="tabGeoTxt">Correção de geolocalização</span></button>
+    </div>
+
+    <div class="card">
+      <div class="tela-cab" id="telaCab">
+        <div class="logo" id="logoAtiv"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18 9 8h30l3 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M6 18c0 3 2.5 5 5.5 5s5.5-2 5.5-5c0 3 2.5 5 5.5 5h1c3 0 5.5-2 5.5-5 0 3 2.5 5 5.5 5S42 21 42 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M9 23v17h17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="36" r="9" fill="currentColor"/><path d="m31.5 36 3 3 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="logo hide" id="logoGeo"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44s14-13.5 14-25a14 14 0 0 0-28 0c0 11.5 14 25 14 25Z" fill="currentColor"/><circle cx="24" cy="19" r="5.5" fill="#fff"/><ellipse cx="24" cy="44" rx="9" ry="2" fill="currentColor" opacity=".25"/></svg></div>
+        <div><h2 id="telaTitulo">Ativação de cadastro</h2><p id="telaSub">Ativar cliente na sua base e rota</p></div>
+      </div>
+      <label for="cnpj" id="lblCnpj">CNPJ do cliente para ativar</label>
+      <input type="text" id="cnpj" inputmode="text" autocomplete="off" autocapitalize="characters"
+             placeholder="00.000.000/0000-00" maxlength="18">
+      <div class="info-cnpj" id="infoCnpj"></div>
+      <button class="btn" id="btnEnviar" onclick="enviar()">Enviar ativação</button>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card hist">
+      <h3>Meu histórico (últimos 30 dias)</h3>
+      <div id="histHoje"><div class="dica"><span class="spin"></span>Carregando…</div></div>
+    </div>
+  </section>
+
+  <!-- LOGIN ADMIN -->
+  <section id="telaLogin" class="hide">
+    <form class="card" id="formLogin" autocomplete="on" onsubmit="event.preventDefault(); entrarAdmin();">
+      <input type="text" name="username" autocomplete="username" value="administrador" style="display:none" tabindex="-1" aria-hidden="true">
+      <label for="senha">Senha do administrador</label>
+      <input type="password" id="senha" name="password" autocomplete="current-password">
+      <label class="lembrar"><input type="checkbox" id="lembrarSenha"> Lembrar senha neste aparelho</label>
+      <button class="btn" type="submit">Entrar</button>
+      <button class="btn sec" type="button" onclick="sairAdmin()">Voltar</button>
+      <div class="msg" id="msgLogin"></div>
+    </form>
+  </section>
+
+  <!-- PAINEL ADMIN -->
+  <section id="telaAdmin" class="hide">
+    <div class="tabs">
+      <button id="tabPend" class="on" onclick="abaAdmin('pend')">Pedidos</button>
+      <button id="tabRel" onclick="abaAdmin('rel')">Relatório</button>
+      <button id="tabMail" onclick="abaAdmin('mail')">E-mails</button>
+    </div>
+
+    <div id="admPend" class="card">
+      <div class="resumo">
+        <div><b id="nAtiv">–</b><span>ativações pendentes</span></div>
+        <div><b id="nGeo">–</b><span>geolocalizações pendentes</span></div>
+      </div>
+      <p class="dica" id="admInfo"></p>
+      <button class="btn ok" onclick="confirmar('Enviar agora os e-mails com TODOS os pedidos pendentes?', enviarTodos)">Enviar e-mails agora (pendentes)</button>
+      <div class="filtros">
+        <select id="fPeriodo" onchange="mudouPeriodo()">
+          <option value="1">Hoje</option><option value="7">7 dias</option>
+          <option value="30" selected>30 dias</option><option value="90">90 dias</option>
+          <option value="mes">Mês fechado…</option><option value="per">Período…</option>
+        </select>
+        <select id="fStatus" onchange="desenharPedidos()">
+          <option value="">Status: todos</option><option value="P">Pendentes</option><option value="E">Enviados</option>
+        </select>
+        <select id="fTipo" onchange="desenharPedidos()">
+          <option value="">Tipo: todos</option><option value="ATIVACAO">Ativação</option><option value="GEO">Geo</option>
+        </select>
+      </div>
+      <div id="periodoExtra" class="periodo-extra hide">
+        <select id="fMesPed" class="hide" onchange="carregarPedidos()"></select>
+        <div id="fDatas" class="hide"><label>De<input type="date" id="fDe"></label><label>Até<input type="date" id="fAte"></label><button type="button" class="btn sec" onclick="carregarPedidos()">Aplicar</button></div>
+      </div>
+      <input type="search" id="fBusca" placeholder="Filtrar por CNPJ ou vendedor" oninput="desenharPedidos()">
+      <div class="barra-sel"><span id="selPendTxt">0 marcados</span>
+        <span><button type="button" id="btnMarcarTodos" onclick="marcarTodos('listaPend',true)">Marcar todos</button><button type="button" id="btnLimparSel" onclick="marcarTodos('listaPend',false)">Limpar</button></span></div>
+      <div class="adm-acoes">
+        <button class="btn" onclick="acaoMarcados('listaPend','enviar')">Enviar marcados</button>
+        <button class="btn perigo" onclick="acaoMarcados('listaPend','excluir')">Excluir marcados</button>
+      </div>
+      <div id="listaPend" style="margin-top:8px"></div>
+    </div>
+
+    <div id="admRel" class="card hide">
+      <label for="fMes">Mês</label>
+      <div class="rel-barra"><select id="fMes" onchange="carregarRelatorio(false)"></select><button type="button" class="btn sec" id="btnAtualizarRel" onclick="carregarRelatorio(true)">Atualizar</button></div>
+      <p class="dica" id="relAtualizado"></p>
+      <div class="resumo" style="margin-top:12px">
+        <div><b id="rAtiv">–</b><span>ativações</span></div>
+        <div><b id="rGeo">–</b><span>geolocalização</span></div>
+      </div>
+      <h3 class="rel-h">Por vendedor</h3>
+      <div class="tab-rel"><table id="tabVend"></table></div>
+      <h3 class="rel-h">Reincidências na geolocalização</h3>
+      <p class="dica" style="margin-top:0">CNPJs pedidos mais de uma vez no mês.</p>
+      <div id="listaReinc"></div>
+    </div>
+
+    <div id="admMail" class="card hide">
+      <label>Quem recebe os e-mails de Ativações e de Geolocalização</label>
+      <div id="listaMails"></div>
+      <div class="campo" style="display:flex;gap:6px;margin-top:8px">
+        <input type="email" id="novoMail" placeholder="nome@empresa.com.br" style="flex:1" onkeydown="if(event.key==='Enter')addMail()">
+        <button class="btn sec" style="width:auto;margin:0" onclick="addMail()">Adicionar</button>
+      </div>
+      <p class="dica">Toque no e-mail para corrigir, ou no × para tirar. Depois toque em Salvar.</p>
+      <button class="btn ok" onclick="salvarMails()">Salvar e-mails</button>
+      <label for="horaEnvio" style="margin-top:18px">Horário do envio automático (todo dia)</label>
+      <div class="campo" style="display:flex;gap:6px">
+        <input type="time" id="horaEnvio" min="01:00" max="23:59" style="flex:1;min-width:0;padding:12px;font-size:18px;border:1px solid var(--borda2);border-radius:12px;background:var(--fundo);color:var(--texto);font-family:inherit">
+        <button class="btn ok" style="width:auto;margin:0" onclick="salvarHorario()">Salvar horário</button>
+      </div>
+      <p class="dica">Horário de Brasília. Os pedidos pendentes saem nesse horário.</p>
+    </div>
+
+    <div class="msg" id="msgAdmin"></div>
+    <button class="btn sec" onclick="sairAdmin()">Sair do administrador</button>
+  </section>
+
+  <footer></footer>
+</main>
+
+<div id="modal" class="modal hide">
+  <div class="card">
+    <p id="modalTxt" style="font-size:16px;margin-top:0"></p>
+    <div class="row">
+      <button class="btn sec" onclick="fecharModal()">Cancelar</button>
+      <button class="btn" id="modalOk">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Se a página for hospedada fora do Google, cole aqui o link /exec do Apps Script. */
+var API_URL = 'https://script.google.com/macros/s/AKfycby89Me3ctvESC74R9tihYxJnisIW08kJaU38ou4VHnu0THpWvOsvD_IEFhaC3OJnIgWKg/exec';
+
+var K_VEND = 'ag_vendedor', K_FILA = 'ag_fila', K_HIST = 'ag_hist', K_APAR = 'ag_aparencia', K_ADM = 'ag_adm', K_ABA_ADM = 'ag_aba_adm';
+var aparencia = null;
+var vendedores = [], vendedor = null, aba = 'ATIVACAO', enviando = false;
+var admToken = null, histDados = [], pendDados = [];
+
+/* ---------- armazenamento local seguro ---------- */
+function lerLS(k, padrao) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
+// Tamanho da letra: guardado neste celular (ag_fonte), de 85% a 140%.
+var NIVEIS_FONTE = [0.85, 1, 1.1, 1.2, 1.3, 1.4];
+function aplicarFonte() {
+  var i = Math.max(0, Math.min(NIVEIS_FONTE.length - 1, lerLS('ag_fonte', 1)));
+  var mn = document.querySelector('main'); if (mn) mn.style.zoom = NIVEIS_FONTE[i];
+  var m = document.getElementById('btnFonteMenos'), p = document.getElementById('btnFonteMais');
+  if (m) m.disabled = i === 0; if (p) p.disabled = i === NIVEIS_FONTE.length - 1;
+  return i;
+}
+function mudarFonte(d) { gravarLS('ag_fonte', Math.max(0, Math.min(NIVEIS_FONTE.length - 1, aplicarFonte() + d))); aplicarFonte(); }
+function gravarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+// Modo claro/escuro: guardado neste celular (ag_tema). Padrão = escuro.
+function aplicarTema() {
+  var claro = lerLS('ag_tema', 'escuro') === 'claro';
+  if (claro) document.documentElement.setAttribute('data-tema', 'claro'); else document.documentElement.removeAttribute('data-tema');
+  var mt = document.getElementById('metaTema'); if (mt) mt.setAttribute('content', claro ? '#f3f6fb' : '#0e1320');
+  var b = document.getElementById('btnTema');
+  if (b) { var t = claro ? 'Mudar para modo escuro' : 'Mudar para modo claro'; b.setAttribute('aria-label', t); b.title = t; }
+}
+function alternarTema() { gravarLS('ag_tema', lerLS('ag_tema', 'escuro') === 'claro' ? 'escuro' : 'claro'); aplicarTema(); }
+
+/* ---------- chamada ao servidor ---------- */
+// Ícone girando no topo enquanto houver qualquer chamada ao servidor em andamento.
+var apiPendentes = 0;
+function indicadorCarregando() { var s = document.getElementById('spinTopo'); if (s) s.classList.toggle('hide', apiPendentes <= 0); }
+function api(func, args) {
+  apiPendentes++; indicadorCarregando();
+  var p = apiBase(func, args), fim = function () { apiPendentes = Math.max(0, apiPendentes - 1); indicadorCarregando(); };
+  p.then(fim, fim); return p;
+}
+function apiBase(func, args) {
+  args = args || [];
+  if (window.google && google.script && google.script.run) {
+    return new Promise(function (ok, falha) {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { falha(new Error(e && e.message || e)); });
+      r[func].apply(r, args);
+    });
+  }
+  if (!API_URL) return Promise.reject(new Error('Servidor não configurado'));
+  var mapa = {
+    getVendedores: function () { return { acao: 'vendedores' }; },
+    inicio: function (n) { return { acao: 'inicio', nome: n }; },
+    getAparencia: function () { return { acao: 'aparencia' }; },
+    historicoVendedor: function (n) { return { acao: 'historico', nome: n }; },
+    consultarCnpj: function (c) { return { acao: 'cnpj', cnpj: c }; },
+    adminSalvarAparencia: function (t, a) { return { acao: 'adminSalvarAparencia', token: t, aparencia: a }; },
+    adminRestaurarAparencia: function (t) { return { acao: 'adminRestaurarAparencia', token: t }; },
+    registrar: function (d) { return { acao: 'registrar', dados: d }; },
+    adminLogin: function (s) { return { acao: 'adminLogin', senha: s }; },
+    adminResumo: function (t) { return { acao: 'adminResumo', token: t }; },
+    adminEnviarAgora: function (t) { return { acao: 'adminEnviarAgora', token: t }; },
+    adminHistorico: function (t, d) { return { acao: 'adminHistorico', token: t, dias: d }; },
+    adminReenviar: function (t, ids) { return { acao: 'adminReenviar', token: t, ids: ids }; },
+    adminPedidos: function (t, d, de, ate) { return { acao: 'adminPedidos', token: t, dias: d, de: de, ate: ate }; },
+    adminRelatorio: function (t, m) { return { acao: 'adminRelatorio', token: t, mes: m }; },
+    adminExcluir: function (t, ids) { return { acao: 'adminExcluir', token: t, ids: ids }; },
+    adminGetEmails: function (t) { return { acao: 'adminGetEmails', token: t }; },
+    adminSalvarEmails: function (t, l) { return { acao: 'adminSalvarEmails', token: t, lista: l }; },
+    adminGetHorario: function (t) { return { acao: 'adminGetHorario', token: t }; },
+    adminSalvarHorario: function (t, h) { return { acao: 'adminSalvarHorario', token: t, hora: h }; }
+  };
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(mapa[func].apply(null, args)) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.erro); return j.r; });
+}
+
+/* ---------- CNPJ ---------- */
+function limpar(c) { return String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); }
+function cnpjValido(c) {
+  if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)) return false;
+  if (/^(\d)\1{13}$/.test(c)) return false;
+  function dv(s) {
+    var p = s.length === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2], soma = 0;
+    for (var i = 0; i < s.length; i++) soma += (s.charCodeAt(i) - 48) * p[i];
+    var r = soma % 11; return r < 2 ? 0 : 11 - r;
+  }
+  var d1 = dv(c.slice(0, 12)), d2 = dv(c.slice(0, 12) + d1);
+  return c.slice(12) === '' + d1 + d2;
+}
+function mascara(c) {
+  c = limpar(c).slice(0, 14);
+  var o = c.slice(0, 2);
+  if (c.length > 2) o += '.' + c.slice(2, 5);
+  if (c.length > 5) o += '.' + c.slice(5, 8);
+  if (c.length > 8) o += '/' + c.slice(8, 12);
+  if (c.length > 12) o += '-' + c.slice(12);
+  return o;
+}
+function lojaDe(c) { var l = c.slice(8, 12); return /^\d+$/.test(l) ? String(parseInt(l, 10)) : l; }
+
+/* ---------- telas ---------- */
+function mostrar(id) {
+  ['telaVendedor','telaApp','telaLogin','telaAdmin'].forEach(function (t) { document.getElementById(t).classList.toggle('hide', t !== id); });
+  document.getElementById('lnkAdmin').classList.toggle('hide', id === 'telaLogin' || id === 'telaAdmin');
+  window.scrollTo(0, 0);
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function msg(id, tipo, texto) { var m = document.getElementById(id); m.className = 'msg ' + tipo + (tipo === 'info' && /…$/.test(texto) ? ' carregando' : ''); m.textContent = texto; }
+function limparMsg(id) { var m = document.getElementById(id); m.className = 'msg'; m.textContent = ''; }
+
+function cabecalho() {
+  var c = document.getElementById('cabVend');
+  if (vendedor && !admToken) {
+    var ini = String(vendedor.nome || '').trim().split(/\s+/), sig = (ini[0] || '').charAt(0) + (ini.length > 1 ? ini[ini.length - 1].charAt(0) : '');
+    c.innerHTML = '<div class="av">' + esc(sig.toUpperCase()) + '</div><div class="vn"><b title="' + esc(vendedor.nome) + '">' + esc(abreviarNome(vendedor.nome)) + '</b><small>Regional ' + esc(vendedor.regional) + ' · Setor ' + esc(vendedor.setor) +
+      '</small></div><button onclick="trocarVendedor()">Trocar</button>';
+  } else if (admToken) {
+    c.innerHTML = '<div class="av">AD</div><div class="vn"><b>Administrador</b><small>Pedidos, relatório e configurações</small></div>';
+  } else c.innerHTML = '';
+}
+
+/* ---------- vendedor ---------- */
+function receberVendedores(l) {
+    vendedores = l || [];
+    // atualiza regional/setor salvos se a lista mudou
+    if (vendedor) {
+      var v = vendedores.filter(function (x) { return x.nome === vendedor.nome; })[0] ||
+        vendedores.filter(function (x) { return String(x.regional) === String(vendedor.regional) && String(x.setor) === String(vendedor.setor); })[0];
+      if (v) { vendedor = v; gravarLS(K_VEND, v); cabecalho(); }
+    }
+    desenharVendedores();
+}
+function carregarVendedores() {
+  return api('getVendedores').then(receberVendedores).catch(function (e) {
+    document.getElementById('listaVend').innerHTML = '<div style="padding:14px;color:#f87171">Não consegui carregar a lista (' + esc(e.message) + '). Verifique a internet e recarregue.</div>';
+  });
+}
+// "ANDERSON ZACARIAS MENEZES DA SILVA" -> "ANDERSON Z. M. SILVA" (só para mostrar na tela)
+function abreviarNome(n) {
+  var p = String(n || '').trim().split(/\s+/);
+  if (p.length <= 2) return p.join(' ');
+  var meio = p.slice(1, -1).filter(function (x) { return !/^(D[AEO]S?|E)$/i.test(x); })
+    .map(function (x) { return x.charAt(0) + '.'; });
+  return [p[0]].concat(meio, [p[p.length - 1]]).join(' ');
+}
+function semAcento(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
+function desenharVendedores() {
+  var q = semAcento(document.getElementById('busca').value.trim());
+  var el = document.getElementById('listaVend');
+  var l = vendedores.filter(function (v) { return !q || semAcento(v.nome).indexOf(q) >= 0; });
+  if (!l.length) { el.innerHTML = '<div style="padding:14px;color:#6b7280">Nenhum vendedor encontrado.</div>'; return; }
+  el.innerHTML = l.map(function (v, i) {
+    return '<button data-n="' + esc(v.nome) + '" title="' + esc(v.nome) + '">' + esc(abreviarNome(v.nome)) + '<small>Regional ' + esc(v.regional) + ' · Setor ' + esc(v.setor) + '</small></button>';
+  }).join('');
+  Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) {
+    b.onclick = function () { escolherVendedor(b.getAttribute('data-n')); };
+  });
+}
+function escolherVendedor(nome) {
+  vendedor = vendedores.filter(function (v) { return v.nome === nome; })[0];
+  gravarLS(K_VEND, vendedor);
+  histServidor = []; cabecalho(); mostrar('telaApp'); desenharHist(); carregarHistVendedor(); document.getElementById('cnpj').focus();
+}
+function trocarVendedor() {
+  document.getElementById('busca').value = ''; desenharVendedores(); alternarLista(false); mostrar('telaVendedor');
+  document.getElementById('btnVoltarVend').classList.toggle('hide', !vendedor);
+}
+// Abre/recolhe a lista de vendedores (abre sozinha quando a pessoa digita).
+function alternarLista(abrir) {
+  var l = document.getElementById('listaVend'), b = document.getElementById('btnLista');
+  if (typeof abrir !== 'boolean') abrir = l.classList.contains('hide');
+  l.classList.toggle('hide', !abrir);
+  b.textContent = abrir ? 'Recolher ▴' : 'Ver lista ▾';
+  b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+}
+
+/* ---------- envio ---------- */
+function trocarAba(t) {
+  aba = t;
+  document.getElementById('tabAtiv').classList.toggle('on', t === 'ATIVACAO');
+  document.getElementById('tabGeo').classList.toggle('on', t === 'GEO');
+  document.getElementById('lblCnpj').textContent = t === 'GEO' ? 'CNPJ do cliente para corrigir a localização' : 'CNPJ do cliente para ativar';
+  document.getElementById('telaCab').classList.toggle('geo', t === 'GEO');
+  document.getElementById('logoAtiv').classList.toggle('hide', t === 'GEO');
+  document.getElementById('logoGeo').classList.toggle('hide', t !== 'GEO');
+  document.getElementById('btnEnviar').classList.toggle('geo', t === 'GEO');
+  document.getElementById('telaSub').textContent = t === 'GEO' ? 'Pedir correção da localização do cliente' : 'Ativar cliente na sua base e rota';
+  aplicarTitulos();
+  document.getElementById('btnEnviar').textContent = t === 'GEO' ? 'Enviar correção' : 'Enviar ativação';
+  limparMsg('msg');
+}
+
+function atualizarInfoCnpj() {
+  var inp = document.getElementById('cnpj'), c = limpar(inp.value), info = document.getElementById('infoCnpj');
+  inp.classList.remove('erro');
+  if (c.length < 14) { info.textContent = c.length ? (14 - c.length) + ' caracteres faltando' : ''; return; }
+  if (!cnpjValido(c)) { inp.classList.add('erro'); info.innerHTML = '<span style="color:#f87171">CNPJ inválido. Confira os números.</span>'; return; }
+  info.innerHTML = 'Base <b>' + c.slice(0, 8) + '</b> · Loja <b>' + esc(lojaDe(c)) + '</b><br><span id="rsInfo" class="dica"><span class="spin"></span>Buscando razão social…</span>';
+  api('consultarCnpj', [c]).then(function (r) {
+    var el = document.getElementById('rsInfo');
+    if (el && limpar(inp.value) === c) el.textContent = r.razao ? r.razao : 'Razão social não encontrada (pode enviar mesmo assim).';
+  }, function () {
+    var el = document.getElementById('rsInfo'); if (el) el.textContent = '';
+  });
+}
+
+function novoId() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+
+function enviar() {
+  if (enviando) return;
+  var c = limpar(document.getElementById('cnpj').value);
+  if (!cnpjValido(c)) { msg('msg', 'erro', 'Digite um CNPJ válido (14 caracteres).'); return; }
+  var dados = { id: novoId(), tipo: aba, cnpj: c, vendedor: vendedor.nome, regional: vendedor.regional, setor: vendedor.setor, criadoEm: new Date().toISOString() };
+  var btn = document.getElementById('btnEnviar');
+  enviando = true; btn.disabled = true;
+
+  Promise.resolve().then(function () {
+    msg('msg', 'info', 'Enviando…');
+    return api('registrar', [dados]).then(function (r) {
+      guardarHist(dados, true);
+      msg('msg', 'ok', (aba === 'GEO' ? 'Correção de geolocalização enviada' : 'Ativação enviada') + ' para o CNPJ ' + mascara(c) + (r && r.razao ? ' (' + r.razao + ')' : '') + '.');
+      document.getElementById('cnpj').value = ''; atualizarInfoCnpj();
+    }, function (e) {
+      if (/inválid|não encontrado/i.test(e.message)) throw e;
+      // sem internet ou servidor fora: guarda na fila
+      var fila = lerLS(K_FILA, []); fila.push(dados); gravarLS(K_FILA, fila);
+      guardarHist(dados, false);
+      msg('msg', 'info', 'Sem conexão agora. O pedido ficou guardado no celular e será enviado sozinho quando a internet voltar.');
+      document.getElementById('cnpj').value = ''; atualizarInfoCnpj(); mostrarFila();
+    });
+  }).catch(function (e) {
+    msg('msg', 'erro', e.message);
+  }).then(function () { enviando = false; btn.disabled = false; });
+}
+
+var histServidor = [];
+function carregarHistVendedor() {
+  if (!vendedor) return;
+  var nome = vendedor.nome;
+  api('historicoVendedor', [nome]).then(function (l) {
+    if (!vendedor || vendedor.nome !== nome) return;
+    histServidor = l || []; desenharHist();
+  }, function () { desenharHist(); });
+}
+function guardarHist(d, enviado) {
+  if (enviado) carregarHistVendedor(); else desenharHist();
+}
+var ICONE = { ATIVACAO: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>', GEO: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.6 7-12.5a7 7 0 0 0-14 0C5 15.4 12 22 12 22Z" fill="currentColor"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/></svg>' };
+/* Junta os pedidos do mesmo CNPJ numa linha só (a lista já vem do mais recente para o mais antigo). */
+function agruparCliente(lista) {
+  var mapa = {}, ordem = [];
+  lista.forEach(function (x) {
+    var g = mapa[x.cnpj];
+    if (!g) {
+      g = mapa[x.cnpj] = { cnpj: x.cnpj, razao: '', base: x.base, loja: x.loja, regional: x.regional, setor: x.setor,
+        quando: x.quando, vendedores: [], ids: [], tipos: {} };
+      ordem.push(g);
+    }
+    if (!g.razao && x.razao) g.razao = x.razao;
+    if (x.vendedor && g.vendedores.indexOf(x.vendedor) < 0) g.vendedores.push(x.vendedor);
+    g.ids.push(x.id);
+    var t = x.tipo === 'GEO' ? 'GEO' : 'ATIVACAO';
+    var e = g.tipos[t] || (g.tipos[t] = { n: 0, pend: false, fila: false, enviadoEm: '' });
+    e.n++;
+    var enviado = x.enviadoEm || x.enviado;
+    if (x.fila) e.fila = true; else if (!enviado) e.pend = true;
+    if (x.enviadoEm && !e.enviadoEm) e.enviadoEm = x.enviadoEm;
+  });
+  return ordem;
+}
+function chips(g) {
+  return ['ATIVACAO', 'GEO'].filter(function (t) { return g.tipos[t]; }).map(function (t) {
+    var e = g.tipos[t], cls = e.fila ? 'fila' : (e.pend ? 'pend' : 'ok');
+    var st = e.fila ? 'na fila' : (e.pend ? 'pendente' : 'enviado' + (e.enviadoEm ? ' ' + e.enviadoEm : ''));
+    var nome = t === 'GEO' ? 'Geo' : 'Ativação';
+    return '<span class="chip ' + cls + '" title="' + nome + ': ' + esc(st) + '">' + ICONE[t] + nome + (e.n > 1 ? ' ×' + e.n : '') + '</span>';
+  }).join('');
+}
+function desenharHist() {
+  var el = document.getElementById('histHoje');
+  if (!vendedor) { el.innerHTML = ''; return; }
+  var fila = lerLS(K_FILA, []).filter(function (x) { return x.vendedor === vendedor.nome; }).map(function (x) {
+    var d = new Date(x.criadoEm), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return { id: x.id, tipo: x.tipo, cnpj: x.cnpj, quando: p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), fila: true };
+  });
+  var ids = {}; histServidor.forEach(function (x) { ids[x.id] = true; });
+  var itens = agruparCliente(fila.filter(function (x) { return !ids[x.id]; }).concat(histServidor));
+  if (!itens.length) { el.innerHTML = '<div class="dica">Nenhum pedido ainda.</div>'; return; }
+  el.innerHTML = '<div class="legenda">Verde = já enviado por e-mail · Vermelho = pendente</div>' + itens.map(function (g) {
+    return '<div class="item"><span>' + mascara(g.cnpj) + (g.razao ? '<small class="rs">' + esc(g.razao) + '</small>' : '') +
+      '<small class="dica" style="display:block;margin:0">último pedido ' + esc(g.quando) + '</small>' + botaoCopiar(textoCopia(g, vendedor.nome, vendedor.setor, vendedor.regional)) + '</span><span class="chips">' + chips(g) + '</span></div>';
+  }).join('');
+}
+function mostrarFila() {
+  var f = lerLS(K_FILA, []), el = document.getElementById('avisoFila');
+  el.classList.toggle('hide', !f.length);
+  el.textContent = f.length + (f.length === 1 ? ' pedido aguardando' : ' pedidos aguardando') + ' internet para ser enviado.';
+}
+var esvaziando = false;
+function esvaziarFila() {
+  var f = lerLS(K_FILA, []);
+  if (!f.length || esvaziando) return;
+  esvaziando = true;
+  var d = f[0];
+  api('registrar', [d]).then(function () {
+    var resto = lerLS(K_FILA, []).filter(function (x) { return x.id !== d.id; }); gravarLS(K_FILA, resto);
+    guardarHist(d, true); esvaziando = false; mostrarFila(); esvaziarFila();
+  }, function (e) {
+    if (/inválid|não encontrado/i.test(e.message)) { // nunca vai passar: descarta
+      gravarLS(K_FILA, lerLS(K_FILA, []).filter(function (x) { return x.id !== d.id; }));
+    }
+    esvaziando = false; mostrarFila();
+  });
+}
+
+/* ---------- administrador ---------- */
+// Senha lembrada neste aparelho (opcional, marcada pelo administrador).
+function senhaSalva() { try { var v = lerLS('ag_senha_adm', ''); return v ? decodeURIComponent(atob(v)) : ''; } catch (e) { return ''; } }
+function abrirLogin() {
+  limparMsg('msgLogin'); var sv = senhaSalva();
+  document.getElementById('senha').value = sv; document.getElementById('lembrarSenha').checked = !!sv;
+  mostrar('telaLogin'); if (!sv) document.getElementById('senha').focus();
+}
+function entrarAdmin() {
+  var s = document.getElementById('senha').value;
+  if (!s) return;
+  msg('msgLogin', 'info', 'Entrando…');
+  api('adminLogin', [s]).then(function (r) {
+    admToken = r.token;
+    gravarLS('ag_senha_adm', document.getElementById('lembrarSenha').checked ? btoa(encodeURIComponent(s)) : null);
+    document.getElementById('senha').value = '';
+    gravarLS(K_ADM, admToken); marcarUsoAdm();
+    cabecalho(); mostrar('telaAdmin'); abaAdmin('pend');
+  }, function (e) { msg('msgLogin', 'erro', e.message); });
+}
+function sairAdmin() {
+  if (admToken) aplicarAparencia(lerLS(K_APAR, aparencia)); // descarta prévia não salva
+  admToken = null; gravarLS(K_ADM, null); cabecalho();
+  if (vendedor) { mostrar('telaApp'); carregarHistVendedor(); } else mostrar('telaVendedor');
+}
+function erroAdmin(e) {
+  msg('msgAdmin', 'erro', e.message);
+  if (/expirada/.test(e.message)) { admToken = null; gravarLS(K_ADM, null); abrirLogin(); msg('msgLogin', 'erro', e.message); }
+}
+/* Sai do administrador após 5 minutos sem uso e pede a senha de novo. */
+var ADM_LIMITE = 5 * 60000, K_ADM_T = 'ag_adm_t';
+function marcarUsoAdm() { if (admToken) gravarLS(K_ADM_T, Date.now()); }
+function checarInatividadeAdm() {
+  if (!admToken) return;
+  if (Date.now() - (Number(lerLS(K_ADM_T, 0)) || 0) >= ADM_LIMITE) {
+    sairAdmin(); abrirLogin();
+    msg('msgLogin', 'erro', 'Você ficou 5 minutos sem usar o administrador. Entre de novo.');
+  }
+}
+['click', 'keydown', 'touchstart', 'input'].forEach(function (ev) { document.addEventListener(ev, marcarUsoAdm, true); });
+setInterval(checarInatividadeAdm, 15000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checarInatividadeAdm(); });
+
+function abaAdmin(t) {
+  gravarLS(K_ABA_ADM, t);
+  document.getElementById('tabPend').classList.toggle('on', t === 'pend');
+  document.getElementById('admPend').classList.toggle('hide', t !== 'pend');
+  document.getElementById('tabRel').classList.toggle('on', t === 'rel');
+  document.getElementById('admRel').classList.toggle('hide', t !== 'rel');
+  document.getElementById('tabMail').classList.toggle('on', t === 'mail');
+  document.getElementById('admMail').classList.toggle('hide', t !== 'mail');
+  limparMsg('msgAdmin');
+  if (t === 'pend') carregarPedidos(); else if (t === 'rel') abrirRelatorio(); else if (t === 'mail') carregarMails();
+}
+/* Botão Copiar (rótulos em *negrito* do WhatsApp): BASE, LOJA, REGIONAL, VENDEDOR (setor - nome), RAZÃO SOCIAL */
+function textoCopia(g, nome, setor, regional) {
+  var c = String(g.cnpj || ''), st = String(setor == null ? '' : setor).split('-').pop();
+  return '*BASE:* ' + (g.base || c.slice(0, 8)) + '\n*LOJA:* ' + (g.loja || lojaDe(c)) + '\n*REGIONAL:* ' + (regional == null ? '' : regional) +
+    '\n*VENDEDOR:* ' + st + (st && nome ? ' - ' : '') + (nome || '') + '\n*RAZ\u00c3O SOCIAL:* ' + (g.razao || '');
+}
+var ICONE_COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+function botaoCopiar(txt) {
+  return '<button type="button" class="btn-copiar" data-c="' + esc(txt) + '" onclick="copiarCliente(event,this)">' + ICONE_COPIAR + '<span>Copiar</span></button>';
+}
+function copiarCliente(ev, b) {
+  ev.preventDefault(); ev.stopPropagation();
+  var t = b.getAttribute('data-c'), ok = false;
+  var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  function feito() { b.classList.add('ok'); b.lastChild.textContent = 'Copiado!'; setTimeout(function () { b.classList.remove('ok'); b.lastChild.textContent = 'Copiar'; }, 1800); }
+  if (ok) return feito();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(feito, function () { window.prompt('Copie o texto:', t); });
+  else window.prompt('Copie o texto:', t);
+}
+function linhaAdm(g) {
+  return '<label class="linha-adm"><input type="checkbox" value="' + esc(g.ids.join(',')) + '">' +
+    '<span class="d"><span>' + chips(g) + '</span><br><b>' + mascara(g.cnpj) + '</b>' + (g.razao ? '<small class="rs">' + esc(g.razao) + '</small>' : '') +
+    '<small>Base ' + esc(g.base) + ' · Loja ' + esc(g.loja) + ' · Reg ' + esc(g.regional) + ' · Setor ' + esc(g.setor) + '</small>' +
+    '<small>' + esc(g.vendedores.join(', ')) + ' · último pedido ' + esc(g.quando) + '</small>' + botaoCopiar(textoCopia(g, g.vendedores.join(', '), g.setor, g.regional)) + '</span></label>';
+}
+function ligarContagem(listaId, txtId) {
+  var el = document.getElementById(listaId);
+  function atualizar() { var n = el.querySelectorAll('input:checked').length; document.getElementById(txtId).textContent = n + (n === 1 ? ' cliente marcado' : ' clientes marcados'); }
+  el.onchange = atualizar; atualizar();
+}
+var pedDados = [];
+// Período da lista de pedidos: dias, mês fechado ou datas De/Até.
+function mudouPeriodo() {
+  var v = document.getElementById('fPeriodo').value, ms = document.getElementById('fMesPed');
+  document.getElementById('periodoExtra').classList.toggle('hide', v !== 'mes' && v !== 'per');
+  ms.classList.toggle('hide', v !== 'mes'); document.getElementById('fDatas').classList.toggle('hide', v !== 'per');
+  if (v === 'mes' && !ms.options.length) {
+    var d = new Date(); d.setDate(1);
+    for (var i = 0; i < 13; i++) { var y = d.getFullYear(), m = d.getMonth(); ms.add(new Option(NOMES_MES[m] + ' de ' + y + (i === 0 ? ' (atual)' : ''), y + '-' + (m < 9 ? '0' : '') + (m + 1))); d.setMonth(m - 1); }
+    ms.selectedIndex = 1;
+  }
+  if (v === 'per') { var de = document.getElementById('fDe'), ate = document.getElementById('fAte'); if (!ate.value) { var h = new Date(); ate.value = dataISO(h); h.setDate(1); de.value = dataISO(h); } return; }
+  carregarPedidos();
+}
+function dataISO(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function argsPeriodo() {
+  var v = document.getElementById('fPeriodo').value;
+  if (v === 'mes') { var p = document.getElementById('fMesPed').value.split('-'); return [0, p[0] + '-' + p[1] + '-01', dataISO(new Date(+p[0], +p[1], 0))]; }
+  if (v === 'per') { var de = document.getElementById('fDe').value, ate = document.getElementById('fAte').value; if (de && ate && de > ate) { var t = de; de = ate; ate = t; } return [0, de, ate]; }
+  return [Number(v)];
+}
+function carregarPedidos() {
+  var el = document.getElementById('listaPend'); el.innerHTML = '<p class="dica"><span class="spin"></span>Carregando…</p>';
+  api('adminPedidos', [admToken].concat(argsPeriodo())).then(function (r) {
+    pedDados = r.itens || [];
+    document.getElementById('nAtiv').textContent = r.totalAtivacoes;
+    document.getElementById('nGeo').textContent = r.totalGeos;
+    document.getElementById('admInfo').textContent = 'Envio automático todo dia às ' + r.horaEnvio + ' para ' + r.destino + ' (um e-mail de Ativações e um de Geolocalização). CNPJ repetido entra uma vez só.';
+    desenharPedidos();
+  }, erroAdmin);
+}
+function desenharPedidos() {
+  var st = document.getElementById('fStatus').value, tp = document.getElementById('fTipo').value;
+  var q = semAcento(document.getElementById('fBusca').value.trim()), qn = q.replace(/[^0-9A-Z]/g, '');
+  var l = pedDados.filter(function (r) {
+    if (st === 'P' && r.enviadoEm) return false;
+    if (st === 'E' && !r.enviadoEm) return false;
+    if (tp && r.tipo !== tp) return false;
+    return !q || semAcento(r.vendedor).indexOf(q) >= 0 || (qn && r.cnpj.indexOf(qn) >= 0);
+  });
+  var el = document.getElementById('listaPend');
+  var grupos = agruparCliente(l);
+  el.innerHTML = grupos.length ? '<div class="legenda">Uma linha por cliente · Verde = enviado · Vermelho = pendente (passe o dedo/mouse no ícone para ver a data)</div>' +
+    grupos.map(linhaAdm).join('') : '<p class="dica">Nenhum pedido com esses filtros.</p>';
+  ligarContagem('listaPend', 'selPendTxt');
+}
+/* ---------- relatório mensal ---------- */
+var NOMES_MES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function abrirRelatorio() {
+  var sel = document.getElementById('fMes');
+  if (!sel.options.length) {
+    var d = new Date(); d.setDate(1);
+    for (var i = 0; i < 12; i++) {
+      var v = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1);
+      var o = document.createElement('option'); o.value = v; o.textContent = NOMES_MES[d.getMonth()] + ' de ' + d.getFullYear();
+      sel.appendChild(o); d.setMonth(d.getMonth() - 1);
+    }
+  }
+  carregarRelatorio(false);
+}
+// O relatório fica guardado neste aparelho e abre na hora; o botão Atualizar busca de novo no servidor.
+function carregarRelatorio(forcar) {
+  var mes = document.getElementById('fMes').value, chave = 'ag_rel_' + mes;
+  var salvo = lerLS(chave, null);
+  if (salvo && salvo.r && !forcar) { desenharRelatorio(salvo.r); mostrarDataRel(salvo.em); return; }
+  var tb = document.getElementById('tabVend'), btn = document.getElementById('btnAtualizarRel');
+  if (!salvo) { tb.innerHTML = '<tr><td class="dica"><span class="spin"></span>Carregando…</td></tr>'; document.getElementById('listaReinc').innerHTML = ''; }
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Atualizando…';
+  api('adminRelatorio', [admToken, mes]).then(function (r) {
+    btn.disabled = false; btn.textContent = 'Atualizar';
+    var em = Date.now(); gravarLS(chave, { r: r, em: em });
+    if (document.getElementById('fMes').value === mes) { desenharRelatorio(r); mostrarDataRel(em); }
+  }, function (e) { btn.disabled = false; btn.textContent = 'Atualizar'; erroAdmin(e); });
+}
+function mostrarDataRel(em) {
+  var d = new Date(em), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  document.getElementById('relAtualizado').textContent = 'Atualizado em ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' às ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function desenharRelatorio(r) {
+  var tb = document.getElementById('tabVend'), lr = document.getElementById('listaReinc');
+  (function () {
+    document.getElementById('rAtiv').textContent = r.totalAtivacoes;
+    document.getElementById('rGeo').textContent = r.totalGeos;
+    var h = '<tr><th>Vendedor</th><th class="n">Setor</th><th class="n">Ativações</th><th class="n">Geolocalização</th></tr>';
+    r.vendedores.forEach(function (v) {
+      h += '<tr' + (v.ativacoes + v.geos ? '' : ' class="zero"') + '><td title="' + esc(v.vendedor) + '">' + esc(abreviarNome(v.vendedor)) + '</td><td class="n">' + esc(v.setor) +
+        '</td><td class="n">' + v.ativacoes + '</td><td class="n">' + v.geos + '</td></tr>';
+    });
+    h += '<tr class="tot"><td>Total</td><td></td><td class="n">' + r.totalAtivacoes + '</td><td class="n">' + r.totalGeos + '</td></tr>';
+    tb.innerHTML = h;
+    lr.innerHTML = r.reincidencias.length ? r.reincidencias.map(function (g) {
+      return '<div class="reinc"><b>' + mascara(g.cnpj) + '</b> <span class="tag x">' + g.vezes + ' VEZES</span>' + (g.razao ? '<small class="rs">' + esc(g.razao) + '</small>' : '') +
+        '<small>Base ' + esc(g.base) + ' · Loja ' + esc(g.loja) + ' · dias ' + esc(g.datas) + '</small>' +
+        '<small>' + esc(String(g.vendedores || '').split(', ').map(function (x) { var m = x.match(/^(.*?)( \(\d+\))?$/); return abreviarNome(m[1]) + (m[2] || ''); }).join(', ')) + '</small></div>';
+    }).join('') : '<p class="dica">Nenhuma reincidência neste mês.</p>';
+  })();
+}
+
+function marcarTodos(listaId, v) {
+  var el = document.getElementById(listaId);
+  if (!el) return;
+  var caixas = el.querySelectorAll('input[type=checkbox]');
+  for (var i = 0; i < caixas.length; i++) { caixas[i].checked = !!v; }
+  var n = v ? caixas.length : 0, txt = document.getElementById('selPendTxt');
+  if (txt && listaId === 'listaPend') txt.textContent = n + (n === 1 ? ' cliente marcado' : ' clientes marcados');
+  if (typeof el.onchange === 'function') el.onchange();
+}
+function marcados(listaId) {
+  var ids = [];
+  Array.prototype.forEach.call(document.getElementById(listaId).querySelectorAll('input:checked'), function (c) {
+    c.value.split(',').forEach(function (id) { if (id) ids.push(id); });
+  });
+  return ids;
+}
+function acaoMarcados(listaId, acao) {
+  var ids = marcados(listaId);
+  if (!ids.length) { msg('msgAdmin', 'erro', 'Marque pelo menos um pedido.'); return; }
+  var n = ids.length + (ids.length === 1 ? ' pedido' : ' pedidos');
+  if (acao === 'excluir') {
+    confirmar('Excluir ' + n + '? Eles saem da lista e vão para a aba "Excluidos" da planilha.', function () {
+      msg('msgAdmin', 'info', 'Excluindo…');
+      api('adminExcluir', [admToken, ids]).then(function (r) {
+        msg('msgAdmin', 'ok', r.excluidos + ' excluído(s).'); recarregarAbaAtual();
+      }, erroAdmin);
+    }, true);
+  } else {
+    confirmar('Enviar por e-mail agora ' + n + '?', function () {
+      msg('msgAdmin', 'info', 'Enviando e-mail…');
+      api('adminReenviar', [admToken, ids]).then(function (r) {
+        msg('msgAdmin', 'ok', 'E-mail(s) enviado(s) para ' + r.destino + ' (' + r.ativacoes + ' ativações, ' + r.geos + ' geolocalizações).'); recarregarAbaAtual();
+      }, erroAdmin);
+    });
+  }
+}
+function enviarTodos() {
+  msg('msgAdmin', 'info', 'Enviando e-mail…');
+  api('adminEnviarAgora', [admToken]).then(function (r) {
+    if (!r.enviado) msg('msgAdmin', 'info', r.motivo + '.');
+    else msg('msgAdmin', 'ok', 'E-mail(s) enviado(s) para ' + r.destino + ' (' + r.ativacoes + ' ativações, ' + r.geos + ' geolocalizações).');
+    carregarPedidos();
+  }, erroAdmin);
+}
+/* ---------- aparência ---------- */
+var CAMPOS_AP = { tituloApp: 'apTituloApp', tituloAtivacao: 'apTituloAtivacao', tituloGeo: 'apTituloGeo',
+  corPrincipal: 'apCorPrincipal', corAtivacao: 'apCorAtivacao', corGeo: 'apCorGeo' };
+function clarear(hex, f) {
+  var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  function m(c) { return Math.round(c + (255 - c) * f); }
+  return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')';
+}
+function aplicarAparencia(a) {
+  if (!a) return;
+  var st = document.documentElement.style;
+  if (a.corPrincipal) { st.setProperty('--azul', a.corPrincipal); st.setProperty('--azul2', 'color-mix(in srgb,' + a.corPrincipal + ' 18%,var(--card))'); }
+  if (a.corAtivacao) st.setProperty('--cAtiv', a.corAtivacao);
+  if (a.corGeo) st.setProperty('--cGeo', a.corGeo);
+  aparencia = a; aplicarTitulos();
+}
+function aplicarTitulos() {
+  if (!aparencia) return;
+  document.getElementById('titulo').textContent = aparencia.tituloApp;
+  document.title = aparencia.tituloApp;
+  document.getElementById('telaTitulo').textContent = aba === 'GEO' ? aparencia.tituloGeo : aparencia.tituloAtivacao;
+  document.getElementById('tabAtivTxt').textContent = aparencia.tituloAtivacao;
+  document.getElementById('tabGeoTxt').textContent = aparencia.tituloGeo;
+}
+function lerFormAparencia() {
+  var a = {}; Object.keys(CAMPOS_AP).forEach(function (k) { a[k] = document.getElementById(CAMPOS_AP[k]).value.trim(); }); return a;
+}
+function preencherAparencia() {
+  var a = aparencia || {};
+  Object.keys(CAMPOS_AP).forEach(function (k) {
+    var el = document.getElementById(CAMPOS_AP[k]); if (a[k]) el.value = a[k];
+    el.oninput = function () { var f = lerFormAparencia(); if (f.tituloApp && f.tituloAtivacao && f.tituloGeo) aplicarAparencia(f); };
+  });
+}
+function salvarAparencia() {
+  msg('msgAdmin', 'info', 'Salvando…');
+  api('adminSalvarAparencia', [admToken, lerFormAparencia()]).then(function (a) {
+    aplicarAparencia(a); gravarLS(K_APAR, a); msg('msgAdmin', 'ok', 'Aparência salva. Os vendedores veem na próxima vez que abrirem o app.');
+  }, erroAdmin);
+}
+function restaurarAparencia() {
+  api('adminRestaurarAparencia', [admToken]).then(function (a) {
+    aplicarAparencia(a); gravarLS(K_APAR, a); preencherAparencia(); msg('msgAdmin', 'ok', 'Cores e títulos padrão restaurados.');
+  }, erroAdmin);
+}
+function carregarAparencia() {
+  api('getAparencia').then(function (a) { aplicarAparencia(a); gravarLS(K_APAR, a); }, function () {});
+}
+
+/* ---------- destinatários dos e-mails ---------- */
+var mails = [];
+function desenharMails() {
+  var el = document.getElementById('listaMails');
+  el.innerHTML = mails.length ? mails.map(function (m, i) {
+    return '<div class="item mail-item" style="align-items:center"><input type="email" value="' + esc(m) + '" onchange="mails[' + i + ']=this.value.trim()" style="flex:1;min-width:0;border:1px solid var(--borda);border-radius:8px;padding:8px;font-size:15px">' +
+      '<button class="btn sec" style="width:auto;margin:0 0 0 6px;padding:8px 12px" title="Tirar" onclick="mails.splice(' + i + ',1);desenharMails()">×</button></div>';
+  }).join('') : '<p class="dica">Nenhum e-mail. Adicione pelo menos um.</p>';
+}
+function carregarMails() {
+  document.getElementById('listaMails').innerHTML = '<p class="dica"><span class="spin"></span>Carregando…</p>';
+  api('adminGetEmails', [admToken]).then(function (l) { mails = l || []; desenharMails(); }, erroAdmin);
+  api('adminGetHorario', [admToken]).then(function (h) { document.getElementById('horaEnvio').value = h || '18:00'; }, function () {});
+}
+function salvarHorario() {
+  var h = document.getElementById('horaEnvio').value;
+  if (!/^\d{2}:\d{2}$/.test(h)) { msg('msgAdmin', 'erro', 'Escolha um horário.'); return; }
+  msg('msgAdmin', 'info', 'Salvando…');
+  api('adminSalvarHorario', [admToken, h]).then(function (r) {
+    document.getElementById('horaEnvio').value = r;
+    msg('msgAdmin', 'ok', 'Horário salvo. O envio automático passa a ser todo dia às ' + r + '.');
+  }, erroAdmin);
+}
+function addMail() {
+  var i = document.getElementById('novoMail'), v = i.value.trim().toLowerCase();
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v)) { msg('msgAdmin', 'erro', 'E-mail inválido.'); return; }
+  limparMsg('msgAdmin');
+  if (mails.indexOf(v) < 0) mails.push(v);
+  i.value = ''; desenharMails();
+}
+function salvarMails() {
+  var pend = document.getElementById('novoMail').value.trim();
+  if (pend) { addMail(); if (document.getElementById('novoMail').value) return; }
+  msg('msgAdmin', 'info', 'Salvando…');
+  api('adminSalvarEmails', [admToken, mails]).then(function (l) {
+    mails = l; desenharMails(); msg('msgAdmin', 'ok', 'E-mails salvos. Os próximos envios vão para: ' + l.join(', ') + '.');
+  }, erroAdmin);
+}
+
+function recarregarAbaAtual() {
+  carregarPedidos();
+}
+function confirmar(texto, fn, perigo) {
+  document.getElementById('modalTxt').textContent = texto;
+  var ok = document.getElementById('modalOk');
+  ok.className = 'btn' + (perigo ? ' perigo' : '');
+  ok.textContent = perigo ? 'Excluir' : 'Confirmar';
+  ok.onclick = function () { fecharModal(); fn(); };
+  document.getElementById('modal').classList.remove('hide');
+}
+function fecharModal() { document.getElementById('modal').classList.add('hide'); }
+
+/* ---------- início ---------- */
+document.getElementById('busca').addEventListener('input', function (e) { desenharVendedores(); if (e.target.value.trim()) alternarLista(true); });
+document.getElementById('cnpj').addEventListener('input', function (e) {
+  e.target.value = mascara(e.target.value); atualizarInfoCnpj();
+});
+document.getElementById('cnpj').addEventListener('keydown', function (e) { if (e.key === 'Enter') enviar(); });
+window.addEventListener('online', esvaziarFila);
+setInterval(esvaziarFila, 60000);
+
+aplicarAparencia(lerLS(K_APAR, null));
+vendedor = lerLS(K_VEND, null);
+cabecalho();
+if (vendedor) { mostrar('telaApp'); desenharHist(); } else mostrar('telaVendedor');
+// Continua no administrador depois de recarregar a página (até clicar em Sair).
+admToken = lerLS(K_ADM, null);
+if (admToken && Date.now() - (Number(lerLS('ag_adm_t', 0)) || 0) >= 5 * 60000) { admToken = null; gravarLS(K_ADM, null); }
+if (admToken) {
+  var abaSalva = lerLS(K_ABA_ADM, 'pend');
+  cabecalho(); mostrar('telaAdmin'); abaAdmin(['pend', 'rel', 'mail'].indexOf(abaSalva) >= 0 ? abaSalva : 'pend');
+}
+// Uma só chamada ao servidor ao abrir (lista, aparência e histórico juntos).
+(function () {
+  var nome = vendedor ? vendedor.nome : '';
+  api('inicio', [nome]).then(function (r) {
+    r = r || {};
+    if (r.aparencia) { aplicarAparencia(r.aparencia); gravarLS(K_APAR, r.aparencia); }
+    receberVendedores(r.vendedores);
+    if (vendedor && vendedor.nome === nome) { histServidor = r.historico || []; desenharHist(); }
+  }, function () { carregarAparencia(); carregarVendedores(); if (vendedor) carregarHistVendedor(); });
+})();
+mostrarFila(); esvaziarFila(); aplicarFonte(); aplicarTema();
+// Abertura: completa (com botão Começar) só na primeira vez neste celular; depois, só o logo por ~1,5 s.
+function fecharAbertura() {
+  var a = document.getElementById('abertura'); gravarLS('ag_abertura_vista', 1);
+  a.classList.add('saindo'); setTimeout(function () { a.classList.add('hide'); }, 500);
+}
+(function () {
+  if (admToken) return;
+  var a = document.getElementById('abertura'), vista = lerLS('ag_abertura_vista', 0);
+  a.classList.toggle('curta', !!vista); a.classList.remove('hide');
+  if (vista) setTimeout(fecharAbertura, 1500);
+})();
+</script>
+<!-- Barra "Instalar o app" (só no navegador, some quando o app já está instalado) -->
+<style>
+  #instalar { display:none; position:fixed; left:0; right:0; bottom:0; z-index:50; background:#161d2e; border-top:1px solid #2c3651; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); color:#e7ecf5; font:14px -apple-system,Segoe UI,Roboto,Arial,sans-serif; box-shadow:0 -8px 24px rgba(0,0,0,.4); }
   #instalar .linha { display:flex; align-items:center; gap:12px; max-width:560px; margin:0 auto; }
   #instalar img { width:44px; height:44px; border-radius:12px; flex:none; }
   #instalar .txt { flex:1; line-height:1.3; } #instalar .txt b { display:block; font-size:15px; }
   #instalar .txt span { color:#8a96ad; font-size:13px; }
   #btnInstalar { border:0; border-radius:12px; padding:12px 16px; font-weight:700; font-size:15px; background:linear-gradient(90deg,#22d3ee,#fb923c); color:#0e1320; flex:none; }
   #fecharInstalar { background:none; border:0; color:#8a96ad; font-size:22px; padding:4px 6px; flex:none; }
-  body.com-barra iframe { height:calc(100% - var(--barra,0px)); }
+  body.com-barra { padding-bottom:var(--barra,0px); }
 </style>
-</head>
-<body>
-<div id="carregando"><img src="icons/icon-192.png" alt=""><span>Carregando…</span></div>
-<div id="offline"><div>Sem internet no momento.<br><button onclick="location.reload()">Tentar de novo</button></div></div>
-<iframe id="app" title="Ativação / Geo" allow="geolocation; clipboard-write"
-  src="https://script.google.com/macros/s/AKfycby89Me3ctvESC74R9tihYxJnisIW08kJaU38ou4VHnu0THpWvOsvD_IEFhaC3OJnIgWKg/exec"></iframe>
 <div id="instalar"><div class="linha">
   <img src="icons/icon-192.png" alt="">
   <div class="txt"><b>Instalar o app</b><span id="instrucao">Coloca o ícone na tela principal do celular.</span></div>
@@ -39,28 +1056,16 @@
   <button id="fecharInstalar" aria-label="Fechar">×</button>
 </div></div>
 <script>
-  document.getElementById('app').addEventListener('load', function () {
-    var c = document.getElementById('carregando'); c.style.opacity = 0; setTimeout(function(){ c.remove(); }, 300);
-  });
-  if (!navigator.onLine) document.getElementById('offline').style.display = 'flex';
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); });
-
-  // Botão "Instalar app"
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () {});
   (function () {
     var barra = document.getElementById('instalar'), btn = document.getElementById('btnInstalar'),
         instr = document.getElementById('instrucao'), pedido = null;
     var instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    var fechado = false; try { fechado = sessionStorage.getItem('instalarFechado') === '1'; } catch (e) {}
+    var fechado = false; try { fechado = localStorage.getItem('ag_instalar_fechado') === '1'; } catch (e) {}
     if (instalado || fechado) return;
-    function mostrar() {
-      barra.style.display = 'block';
-      document.body.style.setProperty('--barra', barra.offsetHeight + 'px');
-      document.body.classList.add('com-barra');
-    }
+    function mostrar() { barra.style.display = 'block'; document.body.style.setProperty('--barra', barra.offsetHeight + 'px'); document.body.classList.add('com-barra'); }
     function esconder() { barra.style.display = 'none'; document.body.classList.remove('com-barra'); }
-    window.addEventListener('beforeinstallprompt', function (e) {
-      e.preventDefault(); pedido = e; btn.style.display = ''; mostrar();
-    });
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; btn.style.display = ''; mostrar(); });
     window.addEventListener('appinstalled', esconder);
     btn.addEventListener('click', function () {
       if (!pedido) return;
@@ -68,7 +1073,7 @@
       pedido.userChoice.then(function (r) { if (r.outcome === 'accepted') esconder(); pedido = null; });
     });
     document.getElementById('fecharInstalar').addEventListener('click', function () {
-      esconder(); try { sessionStorage.setItem('instalarFechado', '1'); } catch (e) {}
+      esconder(); try { localStorage.setItem('ag_instalar_fechado', '1'); } catch (e) {}
     });
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     setTimeout(function () {
@@ -78,7 +1083,7 @@
         ? 'No Safari, toque em <b style="display:inline">Compartilhar</b> e depois em <b style="display:inline">Adicionar à Tela de Início</b>.'
         : 'No Chrome, toque em <b style="display:inline">⋮</b> e depois em <b style="display:inline">Instalar app</b>.';
       mostrar();
-    }, 4000);
+    }, 6000);
   })();
 </script>
 </body>
