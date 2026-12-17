@@ -129,6 +129,8 @@
   .reinc b { font-size:15px; } .reinc small { display:block; color:var(--cinza); }
   .tag.x { background:rgba(251,146,60,.15); color:#fdba74; }
   select { padding:9px; border-radius:10px; border:1px solid var(--borda2); font-size:14px; background:var(--fundo); color:var(--texto); font-family:inherit; }
+  .vend-novo input, .vend-item input { padding:8px; font-size:15px; border:1px solid var(--borda2); border-radius:8px; background:var(--fundo); color:var(--texto); font-family:inherit; }
+  #telaAdmin .tabs { gap:6px; } #telaAdmin .tabs button { min-width:0; padding:11px 2px; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mail-item input { background:var(--fundo) !important; color:var(--texto); border-color:var(--borda2) !important; font-family:inherit !important; letter-spacing:0; }
   /* login: lembrar senha */
   label.lembrar { display:flex; align-items:center; gap:10px; margin:12px 0 4px; font-size:14.5px; font-weight:500; text-transform:none; letter-spacing:0; color:var(--texto); cursor:pointer; }
@@ -263,6 +265,7 @@
       <button id="tabPend" class="on" onclick="abaAdmin('pend')">Pedidos</button>
       <button id="tabRel" onclick="abaAdmin('rel')">Relatório</button>
       <button id="tabMail" onclick="abaAdmin('mail')">E-mails</button>
+      <button id="tabVend" onclick="abaAdmin('vend')">Vendedores</button>
     </div>
 
     <div id="admPend" class="card">
@@ -329,6 +332,19 @@
         <button class="btn ok" style="width:auto;margin:0" onclick="salvarHorario()">Salvar horário</button>
       </div>
       <p class="dica">Horário de Brasília. Os pedidos pendentes saem nesse horário.</p>
+    </div>
+
+    <div id="admVend" class="card hide">
+      <label>Vendedores que aparecem na lista do app</label>
+      <p class="dica">Regional-setor no formato 332-415. Toque no nome ou no código para corrigir, ou no × para tirar. Depois toque em Salvar.</p>
+      <div id="listaVendAdm"></div>
+      <label style="margin-top:14px">Novo vendedor</label>
+      <div class="campo vend-novo" style="display:flex;flex-wrap:wrap;gap:6px">
+        <input type="text" id="novoRegSet" placeholder="332-415" inputmode="numeric" style="width:96px;flex:none">
+        <input type="text" id="novoNomeVend" placeholder="NOME COMPLETO" style="flex:1;min-width:0;text-transform:uppercase" onkeydown="if(event.key==='Enter')addVendAdm()">
+        <button class="btn sec" style="margin:0" onclick="addVendAdm()">Adicionar à lista</button>
+      </div>
+      <button class="btn ok" onclick="salvarVendAdm()">Salvar vendedores</button>
     </div>
 
     <div class="msg" id="msgAdmin"></div>
@@ -417,6 +433,8 @@ function apiBase(func, args) {
     adminExcluir: function (t, ids) { return { acao: 'adminExcluir', token: t, ids: ids }; },
     adminGetEmails: function (t) { return { acao: 'adminGetEmails', token: t }; },
     adminSalvarEmails: function (t, l) { return { acao: 'adminSalvarEmails', token: t, lista: l }; },
+    adminGetVendedores: function (t) { return { acao: 'adminGetVendedores', token: t }; },
+    adminSalvarVendedores: function (t, l) { return { acao: 'adminSalvarVendedores', token: t, lista: l }; },
     adminGetHorario: function (t) { return { acao: 'adminGetHorario', token: t }; },
     adminSalvarHorario: function (t, h) { return { acao: 'adminSalvarHorario', token: t, hora: h }; }
   };
@@ -716,8 +734,10 @@ function abaAdmin(t) {
   document.getElementById('admRel').classList.toggle('hide', t !== 'rel');
   document.getElementById('tabMail').classList.toggle('on', t === 'mail');
   document.getElementById('admMail').classList.toggle('hide', t !== 'mail');
+  document.getElementById('tabVend').classList.toggle('on', t === 'vend');
+  document.getElementById('admVend').classList.toggle('hide', t !== 'vend');
   limparMsg('msgAdmin');
-  if (t === 'pend') carregarPedidos(); else if (t === 'rel') abrirRelatorio(); else if (t === 'mail') carregarMails();
+  if (t === 'pend') carregarPedidos(); else if (t === 'rel') abrirRelatorio(); else if (t === 'mail') carregarMails(); else if (t === 'vend') carregarVendAdm();
 }
 /* Botão Copiar (rótulos em *negrito* do WhatsApp): BASE, LOJA, REGIONAL, VENDEDOR (setor - nome), RAZÃO SOCIAL */
 function textoCopia(g, nome, setor, regional) {
@@ -985,6 +1005,42 @@ function salvarMails() {
 function recarregarAbaAtual() {
   carregarPedidos();
 }
+/* ---------- admin: vendedores ---------- */
+var vendAdm = [];
+function desenharVendAdm() {
+  var el = document.getElementById('listaVendAdm');
+  el.innerHTML = vendAdm.length ? vendAdm.map(function (v, i) {
+    return '<div class="item vend-item" style="align-items:center;gap:6px">' +
+      '<input type="text" value="' + esc(v.regSet) + '" onchange="vendAdm[' + i + '].regSet=this.value.trim()" style="width:96px;flex:none" aria-label="Regional-setor">' +
+      '<input type="text" value="' + esc(v.nome) + '" onchange="vendAdm[' + i + '].nome=this.value.trim().toUpperCase()" style="flex:1;min-width:0;text-transform:uppercase" aria-label="Nome">' +
+      '<button class="btn sec" style="width:auto;margin:0;padding:8px 12px" title="Tirar" onclick="tirarVendAdm(' + i + ')">×</button></div>';
+  }).join('') : '<p class="dica">Nenhum vendedor.</p>';
+}
+function carregarVendAdm() {
+  document.getElementById('listaVendAdm').innerHTML = '<p class="dica"><span class="spin"></span>Carregando…</p>';
+  api('adminGetVendedores', [admToken]).then(function (l) { vendAdm = l || []; desenharVendAdm(); }, erroAdmin);
+}
+function tirarVendAdm(i) {
+  var v = vendAdm[i];
+  confirmar('Tirar ' + (v.nome || v.regSet) + ' da lista? (Os pedidos dele continuam na planilha. Só vale depois de Salvar.)', function () { vendAdm.splice(i, 1); desenharVendAdm(); }, true);
+}
+function addVendAdm() {
+  var rs = document.getElementById('novoRegSet'), nm = document.getElementById('novoNomeVend');
+  var r = rs.value.replace(/\s/g, ''), n = nm.value.trim().replace(/\s+/g, ' ').toUpperCase();
+  if (/^\d{3}$/.test(r)) r = '332-' + r;
+  if (!/^\d{1,6}-\d{1,6}$/.test(r)) { msg('msgAdmin', 'erro', 'Regional-setor no formato 332-415.'); return false; }
+  if (!n) { msg('msgAdmin', 'erro', 'Escreva o nome do vendedor.'); return false; }
+  if (vendAdm.some(function (v) { return v.regSet === r; })) { msg('msgAdmin', 'erro', 'Já existe vendedor no ' + r + '. Corrija o nome dele na lista.'); return false; }
+  limparMsg('msgAdmin'); vendAdm.push({ regSet: r, nome: n }); rs.value = ''; nm.value = ''; desenharVendAdm(); return true;
+}
+function salvarVendAdm() {
+  if ((document.getElementById('novoRegSet').value.trim() || document.getElementById('novoNomeVend').value.trim()) && !addVendAdm()) return;
+  msg('msgAdmin', 'info', 'Salvando…');
+  api('adminSalvarVendedores', [admToken, vendAdm]).then(function (r) {
+    vendAdm = r.lista || []; desenharVendAdm(); carregarVendedores && carregarVendedores();
+    msg('msgAdmin', 'ok', 'Vendedores salvos (' + vendAdm.length + ').' + (r.renomeados ? ' ' + r.renomeados + ' pedido(s) atualizados com o nome novo.' : ''));
+  }, erroAdmin);
+}
 function confirmar(texto, fn, perigo) {
   document.getElementById('modalTxt').textContent = texto;
   var ok = document.getElementById('modalOk');
@@ -1013,7 +1069,7 @@ admToken = lerLS(K_ADM, null);
 if (admToken && Date.now() - (Number(lerLS('ag_adm_t', 0)) || 0) >= 5 * 60000) { admToken = null; gravarLS(K_ADM, null); }
 if (admToken) {
   var abaSalva = lerLS(K_ABA_ADM, 'pend');
-  cabecalho(); mostrar('telaAdmin'); abaAdmin(['pend', 'rel', 'mail'].indexOf(abaSalva) >= 0 ? abaSalva : 'pend');
+  cabecalho(); mostrar('telaAdmin'); abaAdmin(['pend', 'rel', 'mail', 'vend'].indexOf(abaSalva) >= 0 ? abaSalva : 'pend');
 }
 // Uma só chamada ao servidor ao abrir (lista, aparência e histórico juntos).
 (function () {
